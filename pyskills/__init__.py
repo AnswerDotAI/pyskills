@@ -11,7 +11,7 @@ Modules:
 - `pyskills.docs`: One-way resolution of `[tool.docs]` and `docs_dir` into `llms.txt`, `pkg/_modidx.py`, and Quarto `sidebar.yml`, plus `{{< doc ... >}}` shortcode expansion
 - `pyskills.skill`: Python packages register tool modules as pyskills. `list_pyskills()` lists installed skills and one-line descriptions without imports. Load a module with a normal import, then read `doc(module)`."""
 
-__version__ = "0.0.40"
+__version__ = "0.0.41"
 
 
 from .core import *
