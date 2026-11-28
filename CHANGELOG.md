@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.42
+
+### New Features
+
+- Add `mod_page`, module support in `expand_docs`, .py comment frontmatter in `doc_meta`, and fix dataclass init rendering ([#72](https://github.com/AnswerDotAI/pyskills/issues/72))
+
+
 ## 0.0.41
 
 ### New Features
