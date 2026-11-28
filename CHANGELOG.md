@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.40
+
+### New Features
+
+- Add pyskills.docs for `docs_tree`, sidebar, and shortcode expansion; support nested sections and `_modidx` fallback ([#70](https://github.com/AnswerDotAI/pyskills/issues/70))
+
+
 ## 0.0.39
 
 ### New Features
