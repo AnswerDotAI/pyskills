@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.41
+
+### New Features
+
+- Add summary, body, and marker fallbacks to `pkg_llms` and `update_llms_txt` when skill.py is absent ([#71](https://github.com/AnswerDotAI/pyskills/issues/71))
+
+
 ## 0.0.40
 
 ### New Features
