@@ -10,8 +10,9 @@ __all__ = ['parse_skill', 'pkg_llms', 'update_llms_txt', 'llms_cli']
 # %% ../nbs/01_llms.ipynb #7e8d702a
 from fastcore.utils import *
 from fastcore.script import call_parse
-from .core import _first_para, _mod_docstr, norm_docs
+from .core import _first_para, _fmt_sect, _mod_docstr, norm_docs
 from fastcore.pyparse import parse_py_file
+from .docs import write_pkg_docs
 
 # %% ../nbs/01_llms.ipynb #50da48bb
 def parse_skill(
@@ -38,24 +39,18 @@ def _mod_line(nm, pkg_dir, pkg_name, urls, comps):
     doc = _mod_doc(nm, pkg_dir, pkg_name)
     summ = _first_para(doc)
     href = urls.get(nm, '')
-    if not href and doc:
+    if not href and doc and ' '.join(doc.split()) != summ:
         href = f"llms-{nm.split('.')[-1]}.txt"
         comps[href] = f'{doc.strip()}\n\n{_MARKER.format(pkg=pkg_name)}\n'
     lbl = f'[{nm}]({href})' if href else f'`{nm}`'
     return f'- {lbl}: {summ}' if summ else f'- {lbl}' 
-
-# %% ../nbs/01_llms.ipynb #27e27a50
-def _fmt_sect(sec, its, pkg_dir, pkg_name, urls, comps):
-    lines = [_mod_line(it[1], pkg_dir, pkg_name, urls, comps) if it[0]=='mod'
-        else (f'- [{it[1]}]({it[2]}): {it[3]}' if it[3] else f'- [{it[1]}]({it[2]})') for it in its]
-    return f'## {sec}\n\n' + '\n'.join(lines)
 
 # %% ../nbs/01_llms.ipynb #37bf7368
 def pkg_llms(
     path:str|Path, # Package directory containing `skill.py`
     base_url:str='', # Published docs base URL (normalized to end with `/`)
     mod_urls:dict=None, # Optional `{module_name: rel_url}` for modules with web doc pages
-    api_url:str=None, # Optional relative URL for a top-level API page (e.g. `api.html.md`)
+    docs:dict=None, # Fallback docs dict (e.g. from `docs_tree`) used when `skill.py` omits `__docs__`
 )->tuple[str, dict[str, str]]: # `(llms_txt, {companion_filename: content})`
     "Build `llms.txt` and pure-docstring companion files from `path/skill.py` without importing it"
     pkg_dir = Path(path).expanduser().resolve()
@@ -68,12 +63,9 @@ def pkg_llms(
     if sk.summary: parts.append(f'> {sk.summary}')
     if base: parts.append(f'Base URL: {base}')
     if sk.body: parts.append(sk.body)
-    sects = norm_docs(sk.docs, pkg_dir, pkg_name, mod_urls=urls or None)
-    opt = next((its for s,its in sects if s=='Optional'), None)
-    for sec,its in sects:
-        if sec != 'Optional': parts.append(_fmt_sect(sec, its, pkg_dir, pkg_name, urls, comps))
-    if api_url: parts.append(f'## API\n\n- [API reference]({api_url}): Public API for `{pkg_name}`')
-    if opt: parts.append(_fmt_sect('Optional', opt, pkg_dir, pkg_name, urls, comps))
+    sects = norm_docs(sk.docs or docs, pkg_dir, pkg_name, mod_urls=urls or None)
+    mod_fn = partial(_mod_line, pkg_dir=pkg_dir, pkg_name=pkg_name, urls=urls, comps=comps)
+    for sec,its in sects: parts.append(_fmt_sect(sec, its, mod_fn))
     parts.append(_MARKER.format(pkg=pkg_name))
     return '\n\n'.join(parts) + '\n', comps
 
@@ -91,13 +83,13 @@ def update_llms_txt(
     fn:str|Path=None, # Output `llms.txt` path (defaults to `<path>/../llms.txt`)
     base_url:str='', # Published docs base URL
     mod_urls:dict=None, # Optional `{module_name: rel_url}` map
-    api_url:str=None, # Optional relative URL for a top-level API page
+    docs:dict=None, # Fallback docs dict (also synced to `pkg/_modidx.py` when supplied)
 )->list[Path]: # Paths written or removed (empty when unchanged)
     "Write `llms.txt` and companion files when absent or generated; remove stale generated files"
     pkg_dir = Path(path).expanduser().resolve()
     fn = Path(fn).expanduser() if fn else pkg_dir.parent/'llms.txt'
     if fn.exists() and not _is_gen(fn): return []
-    txt,comps = pkg_llms(pkg_dir, base_url=base_url, mod_urls=mod_urls, api_url=api_url)
+    txt,comps = pkg_llms(pkg_dir, base_url=base_url, mod_urls=mod_urls, docs=docs)
     changed = [fn] if (_rm_gen(fn) if not txt else write_if_changed(fn, txt)) else []
     for nm,body in comps.items():
         p = fn.parent/nm
@@ -105,6 +97,9 @@ def update_llms_txt(
     if fn.parent.exists():
         for p in sorted(fn.parent.glob('llms-*.txt')):
             if p.name not in comps and _rm_gen(p): changed.append(p)
+    if docs is not None:
+        sk_has_docs = bool(txt) and bool(parse_skill(pkg_dir/'skill.py').docs)
+        if dp := write_pkg_docs(pkg_dir, docs if (txt and not sk_has_docs) else None): changed.append(dp)
     return changed
 
 # %% ../nbs/01_llms.ipynb #a3b76285
@@ -113,7 +108,6 @@ def llms_cli(
     path:str, # Package directory containing `skill.py`
     out:str=None, # Output `llms.txt` path (defaults to `<path>/../llms.txt`)
     base_url:str='', # Published docs base URL
-    api_url:str=None, # Optional relative URL for a top-level API page
 ):
     "Generate `llms.txt` and companion files from `path/skill.py`"
-    update_llms_txt(path, fn=out, base_url=base_url, api_url=api_url)
+    update_llms_txt(path, fn=out, base_url=base_url)

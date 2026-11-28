@@ -2,8 +2,8 @@ r"""Python packages register tool modules as pyskills. `list_pyskills()` lists i
 
 ### Finding skills
 
-- session start, post-compaction: `list_pyskills()` and `doc()` baseline skills
-- task-specific skills, modules: MUST `doc()` matching `list_pyskills()` entries (writing, review, style guides too, not only libraries) before first related task; skip while full uncompacted output in view
+- baseline: any startup `doc()` and `list_pyskills()` not in full in context (a summary doesn't count)
+- task-specific skills, modules: MUST `doc()` matching `list_pyskills()` entries (writing, review, style guides too, not only libraries) before first related task; skip while in full in context
 - load: normally `from <module> import *`    /`__all__` is the API
 - `_pyskills/` in dialog's opening folder or an ancestor: listed, imported normally, where host exposes them; host fixes scope, cwd changes don't move it
 - discovery grants no tool permissions
@@ -13,7 +13,7 @@ r"""Python packages register tool modules as pyskills. `list_pyskills()` lists i
 
 ### Reading docs
 
-- MUST `doc()` each function, class, method, magic in full before first use, unless full uncompacted output in view; reread when out of view, overviews too; restart alone: no reason; any module
+- MUST `doc()` each function, class, method, magic in full before first use, unless in full in context; reread when out of view, overviews too; restart alone: no reason; any module
 - order: module, class or namespace, callables; batch: `doc(a, b)`
 - generated or bound API: instance, then op: `doc(page)`, `doc(page.goto)`    /class lacks per-instance ops, bound defaults
 - property: doc on class, unevaluated; magic: its implementing function, named in skill's docs
@@ -32,8 +32,6 @@ r"""Python packages register tool modules as pyskills. `list_pyskills()` lists i
 
 # inspect is unused - imported to show that non-owned submodules aren't listed in doc/xdir
 import pyskills.createskill, inspect # chkstyle: ignore
-
-__docs__ = {'Docs': ['pyskills.core', 'pyskills.llms', 'pyskills.createskill']}
 
 class SkillTestClass(str):
     """Some class.

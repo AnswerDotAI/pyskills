@@ -47,9 +47,9 @@ Docs: https://AnswerDotAI.github.io/pyskills/core.html.md"""
 # %% auto #0
 __all__ = ['find_spec_noimport', 'ep_desc', 'Pyskills', 'list_pyskills', 'allow', 'chk_dest', 'AllowPolicy', 'PosAllowPolicy',
            'PathWritePolicy', 'OpenWritePolicy', 'SymbolNotFound', 'resolve', 'xdir', 'doc', 'fmt_sig',
-           'has_public_api', 'pkg_mods', 'norm_docs', 'docfind', 'info_md', 'mod_md', 'pyskills_dir',
-           'ensure_pyskills_dir', 'clear_mod', 'enable_pyskill', 'register_pyskill', 'disable_pyskill',
-           'delete_pyskill', 'enable_local_skills', '__pytools__']
+           'has_public_api', 'pkg_mods', 'norm_docs', 'docfind', 'info_md', 'pyskills_dir', 'ensure_pyskills_dir',
+           'clear_mod', 'enable_pyskill', 'register_pyskill', 'disable_pyskill', 'delete_pyskill',
+           'enable_local_skills', '__pytools__']
 
 # %% ../nbs/00_core.ipynb #38e384dc
 from fastcore.utils import *
@@ -110,6 +110,7 @@ def ep_desc(ep):
 # %% ../nbs/00_core.ipynb #d3233c49
 class Pyskills(dict):
     "Sorted `{module: description}` mapping displayed one `name: description` line per entry"
+    full = True
     def __repr__(self): return '\n'.join(f"{k}: {' '.join(v.split())}" for k, v in self.items()) or '{}'
 
 @llmtool
@@ -429,23 +430,36 @@ def pkg_mods(
     return guidance, sorted(mods)
 
 # %% ../nbs/00_core.ipynb #848e5608
+def _norm_items(val) -> list:
+    if isinstance(val, dict):
+        res = [('desc', val['desc'])] if val.get('desc') else []
+        res += _norm_items(val.get('items') or [])
+        return res + [('sub', k, _norm_items(v)) for k, v in val.items() if k not in ('desc', 'items')]
+    return [('mod', o) if isinstance(o, str) else ('link', o[0], o[1], o[2] if len(o)>2 else '') for o in (val or [])]
+
+def _walk_mods(its) -> set:
+    res = set()
+    for it in its:
+        if it[0]=='mod': res.add(it[1])
+        elif it[0]=='sub': res |= _walk_mods(it[2])
+    return res
+
 def norm_docs(
-    docs:dict|None, # `{section: [mod_str | (title, href[, desc]), ...]}` from `skill.py`
-    pkg_dir:str|Path=None, # Package directory for auto-discovering `guidance` and `Optional` modules
+    docs:dict|None, # `{section: [mod_str | (title, href[, desc]), ...] | {desc?, items?, Sub: ...}}`
+    pkg_dir:str|Path=None, # Package directory for auto-discovering `guidance` and `API` modules
     pkg_name:str=None, # Top-level package name
     mod_urls:dict=None, # Optional `{module_name: rel_url}` of documented modules
-)->list: # `[(section, [('mod', name) | ('link', title, href, desc), ...]), ...]`
-    "Normalize `__docs__` and append auto-discovered `guidance` (`Docs`) and sibling modules (`Optional`)"
-    sects = {sec: [('mod', o) if isinstance(o, str) else ('link', o[0], o[1], o[2] if len(o)>2 else '')
-        for o in items] for sec,items in (docs or {}).items() if items}
-    listed = {it[1] for its in sects.values() for it in its if it[0]=='mod'}
+)->list: # `[(section, [('mod', name) | ('link', title, href, desc) | ('desc', text) | ('sub', name, items), ...]), ...]`
+    "Normalize `__docs__` and append auto-discovered `guidance` (`Docs`) and sibling modules (`API`)"
+    sects = {sec: its for sec, val in (docs or {}).items() if (its := _norm_items(val))}
+    listed = {m for its in sects.values() for m in _walk_mods(its)}
     if pkg_dir and pkg_name:
-        guidance,opt = pkg_mods(pkg_dir, pkg_name, mod_urls=mod_urls)
+        guidance, mods = pkg_mods(pkg_dir, pkg_name, mod_urls=mod_urls)
         if guidance and guidance not in listed:
             sects = ({**sects, 'Docs': [('mod', guidance), *sects['Docs']]} if 'Docs' in sects
                 else {'Docs': [('mod', guidance)], **sects})
             listed.add(guidance)
-        if rem := [m for m in opt if m not in listed]: sects['Optional'] = [*sects.get('Optional', []), *(('mod', m) for m in rem)]
+        if rem := [m for m in mods if m not in listed]: sects['API'] = [*sects.get('API', []), *(('mod', m) for m in rem)]
     return list(sects.items())
 
 # %% ../nbs/00_core.ipynb #34ba5530
@@ -458,26 +472,33 @@ def _pkg_doc_url(mod):
             if u.lower().startswith('documentation,'): return u.partition(',')[2].strip().rstrip('/') + '/'
     return ''
 
+def _fmt_sect(sec, its, mod_fn, lvl=2, sep='\n\n'):
+    def _ln(it):
+        if it[0]=='mod': return mod_fn(it[1])
+        return f'- [{it[1]}]({it[2]}): {it[3]}' if it[3] else f'- [{it[1]}]({it[2]})'
+    descs = [it[1] for it in its if it[0]=='desc']
+    bullets = [_ln(it) for it in its if it[0] in ('mod', 'link')]
+    subs = [_fmt_sect(it[1], it[2], mod_fn, lvl + 1, sep) for it in its if it[0]=='sub']
+    return sep.join(filter(None, [f'{"#"*min(6, lvl)} {sec}', *descs, '\n'.join(bullets), *subs]))
+
 def _fmt_docs(mod):
     raw = inspect.getattr_static(mod, '__docs__', None)
     is_sk = mod.__name__.endswith('.skill')
+    if raw is None and is_sk:
+        try: raw = getattr(importlib.import_module(f'{mod.__name__[:-6]}._modidx'), 'docs', None)
+        except Exception: pass
     pdir = Path(mod.__file__).parent if is_sk and getattr(mod, '__file__', None) else None
     docs = norm_docs(raw, pdir, mod.__name__[:-6]) if (raw or pdir) else []
     if not docs: return [], set()
-    has_links = any(it[0]=='link' for _,its in docs for it in its)
+    def _mod_ln(nm):
+        d = _first_para(_mod_docstr(nm) or (inspect.cleandoc(sys.modules[nm].__doc__ or '') if nm in sys.modules else ''))
+        return f'- `doc({nm})`: {d}' if d else f'- `doc({nm})`'
+    def _has_links(its): return any(it[0]=='link' or (it[0]=='sub' and _has_links(it[2])) for it in its)
+    mods = {m for _, its in docs for m in _walk_mods(its)}
+    body = [_fmt_sect(sec, its, _mod_ln, lvl=3, sep='\n') for sec, its in docs]
     base_raw = inspect.getattr_static(mod, '__base_url__', '').strip()
-    base = (base_raw.rstrip('/') + '/' if base_raw else _pkg_doc_url(mod)) if has_links else ''
-    lines = [f'\n## docs (base: {base}):' if base else '\n## docs:']
-    for sec,its in docs:
-        lines.append(f'### {sec}')
-        for it in its:
-            if it[0]=='mod':
-                d = _first_para(_mod_docstr(it[1]) or (inspect.cleandoc(sys.modules[it[1]].__doc__ or '') if it[1] in sys.modules else ''))
-                lines.append(f'- `doc({it[1]})`: {d}' if d else f'- `doc({it[1]})`')
-            else:
-                _,t,u,d = it
-                lines.append(f'- [{t}]({u}): {d}' if d else f'- [{t}]({u})')
-    return lines, {it[1] for _,its in docs for it in its if it[0]=='mod'}
+    base = (base_raw.rstrip('/') + '/' if base_raw else _pkg_doc_url(mod)) if any(_has_links(its) for _, its in docs) else ''
+    return [f'\n## docs (base: {base}):' if base else '\n## docs:', *body], mods
 
 # %% ../nbs/00_core.ipynb #c10c4f82
 def _doc_module(mod, all=False):
@@ -621,49 +642,6 @@ def info_md(
     if not source: out.append(f"**Type:** {type(obj).__name__}")
     return PrettyString('\n\n'.join(out))
 
-# %% ../nbs/00_core.ipynb #1cfbf3b3
-def _render_class(name:str, cls:type) -> str:
-    parts = [f'## class {name}', MarkdownRenderer(cls)._repr_markdown_()]
-    for mname,raw in vars(cls).items():
-        if mname.startswith('_'): continue
-        if isinstance(raw, property) or inspect.isgetsetdescriptor(raw) or inspect.ismemberdescriptor(raw):
-            tag,body = ' *(property)*', docstring(raw)
-        elif isinstance(raw, (staticmethod, classmethod, _clsmethod)):
-            fn = getattr(cls, mname) if isinstance(raw, _clsmethod) else raw.__func__
-            tag = ' *(staticmethod)*' if isinstance(raw, staticmethod) else ' *(classmethod)*'
-            body = MarkdownRenderer(fn)._repr_markdown_() if can_render(fn) else docstring(fn)
-        elif callable(raw): tag,body = '', MarkdownRenderer(raw)._repr_markdown_() if can_render(raw) else docstring(raw)
-        else: continue
-        parts.append(f'### {name}.{mname}{tag}\n\n{body}' if body else f'### {name}.{mname}{tag}')
-    return '\n\n'.join(parts)
-
-# %% ../nbs/00_core.ipynb #abe581ca
-def mod_md(
-    mod:str|types.ModuleType, # Module or dotted import name to document
-    *, exclude_submods:set[str]=frozenset(), # Submodule names whose symbols live on their own pages
-    title:str=None, # Optional page title (defaults to module name)
-)->PrettyString:
-    "Render a Markdown API reference page for `mod` using `xdir` and `MarkdownRenderer`"
-    if isinstance(mod, str): mod = importlib.import_module(mod)
-    syms = []
-    for name in xdir(mod):
-        obj = getattr(mod, name, None)
-        if isinstance(obj, types.ModuleType) or (exclude_submods and getattr(obj, '__module__', None) in exclude_submods): continue
-        if isinstance(obj, type): syms.append(_render_class(name, obj))
-        elif callable(obj):
-            body = MarkdownRenderer(obj)._repr_markdown_() if can_render(obj) else docstring(obj)
-            syms.append(f'## {name}\n\n{body}' if body else f'## {name}')
-    if not syms: return PrettyString('')
-    raw_doc = re.sub(r'(?:^|\n+)Docs:\s*\S+\s*$', '', inspect.cleandoc(mod.__doc__ or '')).strip()
-    paras = raw_doc.split('\n\n') if raw_doc else []
-    first = ' '.join(paras[0].split()) if paras else ''
-    rest = '\n\n'.join(paras[1:]).strip() if first else ''
-    parts = [f'# {title or mod.__name__}']
-    if first: parts.append(f'> {first}')
-    if rest: parts.append(rest)
-    parts.append('\n\n---\n\n'.join(syms))
-    return PrettyString('\n\n'.join(p.strip() for p in parts if p.strip()) + '\n')
-
 # %% ../nbs/00_core.ipynb #a486485f
 def pyskills_dir():
     "Directory for user pyskills"
@@ -694,7 +672,7 @@ ensure_pyskills_dir()
 def clear_mod(prefix):
     "Clear modules starting with `prefix` from python caches"
     for k in list(sys.modules):
-        if k.startswith(prefix): del sys.modules[k]
+        if k == prefix or k.startswith(prefix + '.'): del sys.modules[k]
     importlib.invalidate_caches()
 
 # %% ../nbs/00_core.ipynb #6ba14c44

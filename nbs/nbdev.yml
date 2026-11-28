@@ -1,9 +1,12 @@
 project:
   output-dir: _docs
-
 website:
-  title: "pyskills"
-  site-url: "https://AnswerDotAI.github.io/pyskills"
-  description: "Python-native skills system"
+  title: pyskills
+  site-url: https://AnswerDotAI.github.io/pyskills
+  description: Python-native skills system
   repo-branch: main
-  repo-url: "https://github.com/AnswerDotAI/pyskills"
+  repo-url: https://github.com/AnswerDotAI/pyskills
+format-links:
+- html
+- format: commonmark
+  text: Markdown
