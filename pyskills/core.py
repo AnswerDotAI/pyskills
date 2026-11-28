@@ -59,7 +59,7 @@ from fastcore.xdg import *
 from importlib.metadata import entry_points, metadata, packages_distributions
 from importlib.machinery import ModuleSpec
 from pkgutil import get_importer, iter_modules
-import builtins, importlib.util, types, inspect, collections, ast, site, shutil, sys, typing, textwrap, functools
+import builtins, importlib.util, types, inspect, collections, ast, site, shutil, sys, typing, textwrap, functools, dataclasses
 from fastaudit.core import track_call
 
 # %% ../nbs/00_core.ipynb #3ec024c7
@@ -391,7 +391,9 @@ def _doc_class(sym):
         if isinstance(raw, property): parts.append(_fmt_method(name, raw.fget, '@property\n    '))
         elif isinstance(raw, (classmethod, _clsmethod)): parts.append(_fmt_method(name, getattr(sym, name), '@classmethod\n    '))
         elif isinstance(raw, staticmethod): parts.append(_fmt_method(name, raw.__func__, '@staticmethod\n    '))
-        elif name=='__init__' and can_render(raw): parts.append(textwrap.indent(str(MarkdownRenderer(raw)), '    '))
+        elif name=='__init__' and can_render(raw):
+            src = DocmentText(sym, docstring=False) if dataclasses.is_dataclass(sym) and getattr(getattr(raw, '__code__', None), 'co_filename', '') == '<string>' else MarkdownRenderer(raw)
+            parts.append(textwrap.indent(str(src), '    '))
         elif callable(raw): parts.append(_fmt_method(name, raw))
     d = inspect.getdoc(sym)
     if d: parts.insert(1, '    """' + inspect.cleandoc(d).replace('\n', '\n    ') + '"""')
