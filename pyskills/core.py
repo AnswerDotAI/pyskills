@@ -54,6 +54,7 @@ __all__ = ['find_spec_noimport', 'ep_desc', 'Pyskills', 'list_pyskills', 'allow'
 # %% ../nbs/00_core.ipynb #38e384dc
 from fastcore.utils import *
 from fastcore.docments import MarkdownRenderer,can_render,docments,docstring,ann_parts,DocmentText,split_first_para
+from fastcore.nbio import mk_cell
 from fastcore.pyparse import parse_py_file
 from fastcore.xdg import *
 from importlib.metadata import entry_points, metadata, packages_distributions
@@ -511,6 +512,7 @@ def _fmt_docs(mod):
 
 # %% ../nbs/00_core.ipynb #8513d667
 def _is_str_expr(node): return isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)
+def _is_hidden(x) -> bool: return (mk_cell(x) if isinstance(x, str) else x).directive('hide') in ('', 'true', 'True')
 
 def _stmt_names(node):
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)): return [node.name]
@@ -519,6 +521,7 @@ def _stmt_names(node):
     if isinstance(node, ast.ImportFrom): return [a.asname or a.name for a in node.names if a.name != '*']
     return []
 
+# %% ../nbs/00_core.ipynb #96b8bdd1
 def mod_items(
     mod:types.ModuleType, # Imported Python module to inspect
     names:list[str]=None, # Public member names to include (defaults to `_xnames(mod)`)
@@ -538,7 +541,7 @@ def mod_items(
     start = 1 if body and _is_str_expr(body[0]) else 0
     for node in body[start:]:
         if _is_str_expr(node):
-            if txt := inspect.cleandoc(node.value.value).strip(): items.append(('md', txt))
+            if (txt := inspect.cleandoc(node.value.value).strip()) and not _is_hidden(txt): items.append(('md', txt))
             continue
         for n in _stmt_names(node):
             if n in wanted and n not in seen:
