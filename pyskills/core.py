@@ -47,13 +47,13 @@ Docs: https://AnswerDotAI.github.io/pyskills/core.html.md"""
 # %% auto #0
 __all__ = ['find_spec_noimport', 'ep_desc', 'Pyskills', 'list_pyskills', 'allow', 'chk_dest', 'AllowPolicy', 'PosAllowPolicy',
            'PathWritePolicy', 'OpenWritePolicy', 'SymbolNotFound', 'resolve', 'xdir', 'doc', 'fmt_sig',
-           'has_public_api', 'pkg_mods', 'norm_docs', 'docfind', 'info_md', 'pyskills_dir', 'ensure_pyskills_dir',
-           'clear_mod', 'enable_pyskill', 'register_pyskill', 'disable_pyskill', 'delete_pyskill',
-           'enable_local_skills', '__pytools__']
+           'has_public_api', 'pkg_mods', 'norm_docs', 'mod_items', 'docfind', 'info_md', 'pyskills_dir',
+           'ensure_pyskills_dir', 'clear_mod', 'enable_pyskill', 'register_pyskill', 'disable_pyskill',
+           'delete_pyskill', 'enable_local_skills', '__pytools__']
 
 # %% ../nbs/00_core.ipynb #38e384dc
 from fastcore.utils import *
-from fastcore.docments import MarkdownRenderer,can_render,docments,docstring,ann_parts,DocmentText
+from fastcore.docments import MarkdownRenderer,can_render,docments,docstring,ann_parts,DocmentText,split_first_para
 from fastcore.pyparse import parse_py_file
 from fastcore.xdg import *
 from importlib.metadata import entry_points, metadata, packages_distributions
@@ -99,13 +99,13 @@ def _mod_docstr(mod_nm):
 
 def _first_para(d):
     "First paragraph of docstring `d` as one line, or '' if empty or `Docs:`-only"
-    p = ' '.join(d.split('\n\n')[0].split()) if d else ''
+    p = split_first_para(d)[0].strip() if d else ''
     return '' if p.startswith('Docs:') else p
 
 def ep_desc(ep):
     "First paragraph of docstring for entry point `ep`, without importing it"
     d = _mod_docstr(ep.value.split(':')[0])
-    return d.split('\n\n')[0] if d else None
+    return split_first_para(d)[0].strip() if d else None
 
 # %% ../nbs/00_core.ipynb #d3233c49
 class Pyskills(dict):
@@ -116,8 +116,8 @@ class Pyskills(dict):
 @llmtool
 def list_pyskills():
     """Returns sorted `{module: description}` for all pyskills, displayed one `name: description` line per entry. To load a module, use `import {module}` then view `doc({module})`.
-    **NB**: pyskills are *THE* critical way to extend functionality. *ALWAYS* check for pyskills to help with tasks.
-    If unsure whether a particular pyskill might help, load it and grab its docs to see!"""
+
+    **NB**: pyskills are *THE* critical way to extend functionality. *ALWAYS* check for pyskills to help with tasks. If unsure whether a particular pyskill might help, load it and grab its docs to see!"""
     res = {ep.value: epd for ep in entry_points().select(group='pyskills') if (epd := ep_desc(ep)) is not None}
     return Pyskills(sorted(res.items()))
 
@@ -329,7 +329,7 @@ def _doc1(sym, all=False):
         if isinstance(sym, type) and getattr(sym, '__name__', ''): return PrettyString(_doc_class(sym))
         if hasattr(sym, '_repr_markdown_'): return PrettyString(sym._repr_markdown_())
         if _dynamic(sym): return _doc_instance(sym, all)
-        if callable(sym) and can_render(sym): return PrettyString(MarkdownRenderer(sym))
+        if (callable(sym) and can_render(sym)) or inspect.isgetsetdescriptor(sym) or inspect.ismemberdescriptor(sym): return PrettyString(MarkdownRenderer(sym))
     except Exception as e: return PrettyString(f'{docstring(sym)}\n(doc render failed: {type(e).__name__}: {e})'.strip())
     if '__str__' in type(sym).__dict__: return str(sym)
     if '__repr__' in type(sym).__dict__: return repr(sym)
@@ -369,27 +369,34 @@ def fmt_sig(f, ps=None):
     return str(s.replace(parameters=ps, return_annotation=_ann(s.return_annotation)))
 
 # %% ../nbs/00_core.ipynb #b2b29e28
-def _elided(obj, d):
-    "Does `doc(obj)` show more than its overview line: docments, or a docstring beyond its first line?"
-    if any(l.strip() for l in d[1:]): return True
+def _elided(obj, rest):
+    "Does `doc(obj)` show more than its overview line: docments, or a docstring beyond its first paragraph?"
+    if rest.strip(): return True
     try: return any(v is not None for v in docments(obj).values())
     except Exception: return False
 
 def _fmt_method(name, method, prefix=''):
     sig = fmt_sig(method)
-    d = docstring(method).splitlines()
+    p1, rest = split_first_para(docstring(method))
     pre = 'async def' if is_async_callable(method) else 'def'
     res = f'    {prefix}{pre} {name}{sig}: ...'
-    if d and name != '__init__': res += f'  # {d[0].strip()}'
-    if _elided(method, d): res += '…'
+    if p1.strip() and name != '__init__': res += f'  # {p1.strip()}'
+    if _elided(method, rest): res += '…'
     return res
 
 def _doc_class(sym):
     bases = ','.join(b.__name__ for b in sym.__mro__[1:-1]) if sym.__mro__[1:-1] else ''
     parts = [f'class {sym.__name__}({bases}):' if bases else f'class {sym.__name__}:']
+    if '__init__' not in vars(sym) and getattr(sym, '__text_signature__', None):
+        parts.append(textwrap.indent(str(DocmentText(sym, docstring=False)), '    '))
     for name,raw in _xdir(sym):
         if isinstance(raw, property): parts.append(_fmt_method(name, raw.fget, '@property\n    '))
-        elif isinstance(raw, (classmethod, _clsmethod)): parts.append(_fmt_method(name, getattr(sym, name), '@classmethod\n    '))
+        elif inspect.isgetsetdescriptor(raw) or inspect.ismemberdescriptor(raw):
+            p1, rest = split_first_para(docstring(raw))
+            c = f'  # {p1.strip()}' if p1.strip() else ''
+            if rest.strip(): c = f'{c}…' if c else '  # …'
+            parts.append(f'    @property\n    def {name}(self): ...{c}')
+        elif isinstance(raw, (classmethod, _clsmethod, types.ClassMethodDescriptorType)): parts.append(_fmt_method(name, getattr(sym, name), '@classmethod\n    '))
         elif isinstance(raw, staticmethod): parts.append(_fmt_method(name, raw.__func__, '@staticmethod\n    '))
         elif name=='__init__' and can_render(raw):
             src = DocmentText(sym, docstring=False) if dataclasses.is_dataclass(sym) and getattr(getattr(raw, '__code__', None), 'co_filename', '') == '<string>' else MarkdownRenderer(raw)
@@ -405,8 +412,8 @@ def _doc_class(sym):
 def has_public_api(
     path:str|Path, # Python source file to inspect via AST
 )->bool:
-    "True when `path` defines public functions or classes"
-    return bool((m := parse_py_file(path, safe=True)) and any(d.is_public for d in m.defs))
+    "True when `path` defines public functions or classes, or declares a non-empty literal `__all__`"
+    return bool((m := parse_py_file(path, safe=True)) and (any(d.is_public for d in m.defs) or m.literals.get('__all__')))
 
 # %% ../nbs/00_core.ipynb #5c3041b3
 def pkg_mods(
@@ -502,6 +509,88 @@ def _fmt_docs(mod):
     base = (base_raw.rstrip('/') + '/' if base_raw else _pkg_doc_url(mod)) if any(_has_links(its) for _, its in docs) else ''
     return [f'\n## docs (base: {base}):' if base else '\n## docs:', *body], mods
 
+# %% ../nbs/00_core.ipynb #8513d667
+def _is_str_expr(node): return isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)
+
+def _stmt_names(node):
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)): return [node.name]
+    if isinstance(node, ast.Assign): return [t.id for t in node.targets if isinstance(t, ast.Name)]
+    if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name): return [node.target.id]
+    if isinstance(node, ast.ImportFrom): return [a.asname or a.name for a in node.names if a.name != '*']
+    return []
+
+def mod_items(
+    mod:types.ModuleType, # Imported Python module to inspect
+    names:list[str]=None, # Public member names to include (defaults to `_xnames(mod)`)
+    src:str=None, # Optional module source text (defaults to reading `mod.__file__`)
+)->list[tuple]: # `('md', text)` section blocks and `('sym', name, obj)` entries in source order
+    "Return module top-level Markdown strings and public members in AST definition order"
+    if names is None: names = _xnames(mod)
+    if src is None:
+        p = Path(f) if (f := getattr(mod, '__file__', None)) else None
+        if p and p.suffix == '.py' and p.is_file(): src = p.read_text(encoding='utf-8')
+    subs = _imported_submods(mod)
+    def _get(n): return subs[n] if n in subs else getattr(mod, n, None)
+    if not src: return [('sym', n, _get(n)) for n in names]
+    try: body = ast.parse(src).body
+    except SyntaxError: return [('sym', n, _get(n)) for n in names]
+    wanted, seen, items = set(names), set(), []
+    start = 1 if body and _is_str_expr(body[0]) else 0
+    for node in body[start:]:
+        if _is_str_expr(node):
+            if txt := inspect.cleandoc(node.value.value).strip(): items.append(('md', txt))
+            continue
+        for n in _stmt_names(node):
+            if n in wanted and n not in seen:
+                seen.add(n)
+                items.append(('sym', n, _get(n)))
+    for n in names:
+        if n not in seen: items.append(('sym', n, _get(n)))
+    return items
+
+# %% ../nbs/00_core.ipynb #4ac6f5de
+def _fmt_sym(name, obj, groups=None, refs=None):
+    "Format one module member as `('sub'|'type'|'func', value)` for `_doc_module`, or `None` if skipped"
+    p1, rest = split_first_para(docstring(obj))
+    comment = f': ...  # {p1.strip()}' if p1.strip() else ''
+    if isinstance(obj, types.ModuleType): return 'sub', (obj.__name__, f'  {name}{comment}')
+    if isinstance(obj, type):
+        bases = [b.__name__ for b in obj.__mro__[1:-1]]
+        if len(bases) > 3: bases = bases[:3] + ['…']
+        base_str = f"({','.join(bases)})" if bases else ''
+        return 'type', f'- class {name}{base_str}{comment}'
+    if callable(obj):
+        pre = 'async def' if is_async_callable(obj) else 'def'
+        if _elided(obj, rest): comment = f'{comment}…' if comment else ': …  # …'
+        sig = (groups and _grouped_sig(obj, name, groups, refs)) or fmt_sig(obj)
+        return 'func', f'- {pre} {name}{sig}{comment}'
+
+def _fmt_mod_items(items, groups=None, refs=None):
+    "Format `mod_items` output into `(body_lines, subs)` for `_doc_module`"
+    groups, refs = groups or {}, refs if refs is not None else {}
+    subs = []
+    if not any(k == 'md' for k, *_ in items):
+        typs, funcs = [], []
+        buckets = dict(sub=subs, type=typs, func=funcs)
+        for _, name, obj in items:
+            if res := _fmt_sym(name, obj, groups, refs): buckets[res[0]].append(res[1])
+        body = []
+        if typs: body += ['\n## types:', *typs]
+        if funcs: body += ['\n## functions:', *funcs]
+        return body, subs
+    body, prev = [], None
+    for k, *rest in items:
+        if k == 'md':
+            body.append(f'\n{rest[0]}')
+            prev = 'heading' if rest[0].splitlines()[-1].lstrip().startswith('#') else 'md'
+        elif res := _fmt_sym(*rest, groups, refs):
+            if res[0] == 'sub': subs.append(res[1])
+            else:
+                if prev in (None, 'md'): body.append('')
+                body.append(res[1])
+                prev = 'sym'
+    return body, subs
+
 # %% ../nbs/00_core.ipynb #c10c4f82
 def _doc_module(mod, all=False):
     parts = [f'# module {mod.__name__}:\n']
@@ -511,25 +600,11 @@ def _doc_module(mod, all=False):
             if find_spec_noimport(f'{mod.__name__}.skill'): parts.append(f"\nLLM docs: `doc('{mod.__name__}.skill')`")
         except Exception: pass
     groups,refs = inspect.getattr_static(mod, '__pyskill_params__', {}),{}
-    typs,funcs,subs = [],[],[]
     names = _xnames(mod)
     hidden,served = _hidden(mod, names, all)
-    for name,obj in _xdir(mod, [n for n in names if n not in hidden]):
-        d = docstring(obj).splitlines()
-        comment = f': ...  # {d[0].strip()}' if d and d[0].strip() else ''
-        if isinstance(obj, types.ModuleType): subs.append((obj.__name__, f'  {name}{comment}'))
-        elif isinstance(obj, type):
-            bases = [b.__name__ for b in obj.__mro__[1:-1]]
-            if len(bases)>3: bases = bases[:3]+['…']
-            base_str = f"({','.join(bases)})" if bases else ''
-            typs.append(f'- class {name}{base_str}{comment}')
-        elif callable(obj):
-            pre = 'async def' if is_async_callable(obj) else 'def'
-            if _elided(obj, d): comment = f'{comment}…' if comment else ': …  # …'
-            sig = (groups and _grouped_sig(obj, name, groups, refs)) or fmt_sig(obj)
-            funcs.append(f'- {pre} {name}{sig}{comment}')
-    if typs: parts += ['\n## types:', *typs]
-    if funcs: parts += ['\n## functions:', *funcs]
+    visible = [n for n in names if n not in hidden]
+    body,subs = _fmt_mod_items(mod_items(mod, visible) if visible else [], groups, refs)
+    parts += body
     if refs:
         parts.append('\n## shared params:')
         for g,r in refs.items(): parts += _fmt_group(g, *r)
@@ -583,8 +658,8 @@ def _doc_instance(sym, all=False):
         if isinstance(obj, property): parts.append(_fmt_method(name, obj.fget, '@property\n    ').strip())
         elif callable(obj) and not _dynamic(obj): parts.append(_fmt_method(name, obj).strip())
         else:
-            d = docstring(type(obj)).splitlines() if _dynamic(obj) else []
-            comment = f'  # {d[0]}' if d else ''
+            p1 = split_first_para(docstring(type(obj)))[0].strip() if _dynamic(obj) else ''
+            comment = f'  # {p1}' if p1 else ''
             parts.append(f'- {name}: {type(obj).__name__}{comment}')
     if hidden: parts.append(_elision(sym, hidden, served))
     parts.append('\nOverview only. Read `doc(obj.member)` for entries marked …; inspect properties on the class without evaluating them.')

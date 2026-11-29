@@ -13,6 +13,7 @@ from fastcore.meta import delegates
 from fastcore.script import call_parse
 from .core import _first_para, _fmt_sect, _mod_docstr, norm_docs
 from fastcore.pyparse import parse_py_file
+from fastcore.docments import split_first_para
 from .docs import write_pkg_docs
 
 # %% ../nbs/01_llms.ipynb #50da48bb
@@ -21,9 +22,8 @@ def parse_skill(
 )->AttrDict: # `AttrDict(summary, body, docs, base_url)`
     "Parse `skill.py`'s docstring and literal `__docs__` / `__base_url__` via AST without importing it"
     m = parse_py_file(path)
-    paras = m.doc.split('\n\n') if m.doc else []
-    return AttrDict(summary=' '.join(paras[0].split()) if paras else '',
-        body='\n\n'.join(paras[1:]).strip() if len(paras)>1 else '',
+    p1, rest = split_first_para(m.doc or '')
+    return AttrDict(summary=p1.strip(), body=rest.strip(),
         docs=m.literals.get('__docs__'), base_url=m.literals.get('__base_url__', ''))
 
 # %% ../nbs/01_llms.ipynb #7bd6d4cb
