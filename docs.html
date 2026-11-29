@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="One-way resolution of [tool.docs] and docs_dir into llms.txt, pkg/_modidx.py, and Quarto sidebar.yml, plus {{< doc ... >}} shortcode expansion">
+
+<title>Docs tree &amp; sidebar generation – pyskills</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-51ae4412001d941aa6f661b3d8a95f4f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+<link rel="stylesheet" href="styles.css">
+<meta property="og:title" content="Docs tree &amp; sidebar generation – pyskills">
+<meta property="og:description" content="One-way resolution of [tool.docs] and docs_dir into llms.txt, pkg/_modidx.py, and Quarto sidebar.yml, plus {{< doc ... >}} shortcode expansion">
+<meta property="og:site_name" content="pyskills">
+<meta name="twitter:title" content="Docs tree &amp; sidebar generation – pyskills">
+<meta name="twitter:description" content="One-way resolution of [tool.docs] and docs_dir into llms.txt, pkg/_modidx.py, and Quarto sidebar.yml, plus {{< doc ... >}} shortcode expansion">
+<meta name="twitter:card" content="summary">
+</head>
+
+<body class="nav-sidebar floating nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark" aria-label="Site">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">pyskills</span>
+    </a>
+  </div>
+        <div class="quarto-navbar-tools tools-end">
+</div>
+          <div id="quarto-search" class="" title="Search"></div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./docs.html">Docs tree &amp; sidebar generation</a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto" aria-label="Section">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">pyskills</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./core.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">pyskills API</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./llms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">llms.txt generation</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./docs.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Docs tree &amp; sidebar generation</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#document-metadata" id="toc-document-metadata" class="nav-link active" data-scroll-target="#document-metadata">Document metadata</a></li>
+  <li><a href="#resolving-tool.docs-and-docs_dir" id="toc-resolving-tool.docs-and-docs_dir" class="nav-link" data-scroll-target="#resolving-tool.docs-and-docs_dir">Resolving <code>[tool.docs]</code> and <code>docs_dir</code></a></li>
+  <li><a href="#docs_tree-and-to_sidebar" id="toc-docs_tree-and-to_sidebar" class="nav-link" data-scroll-target="#docs_tree-and-to_sidebar"><code>docs_tree</code> and <code>to_sidebar</code></a></li>
+  <li><a href="#write_sidebar-and-write_pkg_docs" id="toc-write_sidebar-and-write_pkg_docs" class="nav-link" data-scroll-target="#write_sidebar-and-write_pkg_docs"><code>write_sidebar</code> and <code>write_pkg_docs</code></a></li>
+  <li><a href="#shortcode-expansion" id="toc-shortcode-expansion" class="nav-link" data-scroll-target="#shortcode-expansion">Shortcode expansion</a></li>
+  <li><a href="#symbol-index-and-linkification" id="toc-symbol-index-and-linkification" class="nav-link" data-scroll-target="#symbol-index-and-linkification">Symbol index and linkification</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/AnswerDotAI/pyskills/issues/new" class="toc-action"><i class="bi bi-github"></i>Report an issue</a></li></ul></div><div class="quarto-alternate-formats"><h2>Other Formats</h2><ul><li><a href="docs.html.md"><i class="bi bi-file-code"></i>Markdown</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Docs tree &amp; sidebar generation</h1>
+</div>
+
+<div>
+  <div class="description">
+    One-way resolution of <code>[tool.docs]</code> and <code>docs_dir</code> into <code>llms.txt</code>, <code>pkg/_modidx.py</code>, and Quarto <code>sidebar.yml</code>, plus <code>{{&lt; doc ... &gt;}}</code> shortcode expansion
+  </div>
+</div>
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<!-- WARNING: THIS FILE WAS AUTOGENERATED! DO NOT EDIT! -->
+<ul>
+<li>single source: <a href="https://AnswerDotAI.github.io/pyskills/docs.html#docs_tree"><code>docs_tree</code></a>, <a href="https://AnswerDotAI.github.io/pyskills/docs.html#to_sidebar"><code>to_sidebar</code></a>, <a href="https://AnswerDotAI.github.io/pyskills/docs.html#write_sidebar"><code>write_sidebar</code></a>, and <a href="https://AnswerDotAI.github.io/pyskills/docs.html#write_pkg_docs"><code>write_pkg_docs</code></a> resolve <code>nbs/</code> or <code>docs/</code>, optional <code>dir/index.*</code> frontmatter (<code>title</code>, <code>description</code>, <code>order</code>; frontmatter-only index sets section title/order without adding a page), <code>.py</code> <code># - key: val</code> module frontmatter (<a href="https://AnswerDotAI.github.io/pyskills/docs.html#py_frontmatter"><code>py_frontmatter</code></a>), and optional <code>[tool.docs]</code> in <code>pyproject.toml</code> into <code>sidebar.yml</code>, <code>llms.txt</code>, and <code>pkg/_modidx.py</code> (<code>docs = ...</code>)</li>
+<li>API docs: <a href="https://AnswerDotAI.github.io/pyskills/docs.html#expand_docs"><code>expand_docs</code></a> replaces <code>{{&lt; doc sym [[level]{.quarto-shortcode__-param data-is-shortcode="1" data-value="N]"} &gt;}}</code> (symbols default <code>level=3</code>, modules default <code>level=2</code>; optional frontmatter <code>module: pkg.mod</code> resolves bare names first; skips fenced and inline code) in <code>.md</code>/<code>.qmd</code> files without Jupyter (<a href="https://AnswerDotAI.github.io/pyskills/docs.html#docrenderer"><code>DocRenderer</code></a> default, <code>BasicMarkdownRenderer</code> in <code>nbdev</code>); <a href="https://AnswerDotAI.github.io/pyskills/docs.html#render_mod"><code>render_mod</code></a> and <a href="https://AnswerDotAI.github.io/pyskills/docs.html#mod_page"><code>mod_page</code></a> render a Python module directly or as a standalone page with YAML frontmatter; <a href="https://AnswerDotAI.github.io/pyskills/docs.html#py_fences"><code>py_fences</code></a> and <a href="https://AnswerDotAI.github.io/pyskills/docs.html#clean_doc_md"><code>clean_doc_md</code></a> extract and normalize executable <code>{python}</code> fences (dropping <code>#| hide</code> blocks and stripping <code>#|</code> directives)</li>
+<li>sidebar protection: <a href="https://AnswerDotAI.github.io/pyskills/docs.html#write_sidebar"><code>write_sidebar</code></a> skips hand-written <code>sidebar.yml</code> lacking <code># Generated by</code> unless <code>force=True</code></li>
+<li>symbol links: <a href="https://AnswerDotAI.github.io/pyskills/docs.html#doclookup"><code>DocLookup</code></a> resolves and linkifies backticked symbols from <code>nbdev</code> entry points and live <code>extra</code> maps (with relative <code>rel_to</code> links); <a href="https://AnswerDotAI.github.io/pyskills/docs.html#mod_syms"><code>mod_syms</code></a> and <a href="https://AnswerDotAI.github.io/pyskills/docs.html#write_modidx"><code>write_modidx</code></a> build and persist <code>d = ...</code> in <code>pkg/_modidx.py</code></li>
+</ul>
+<div id="4feaba50" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-29T07:11:27.620338+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-29T07:11:27.621130+00:00&quot;,&quot;total&quot;:0.0007952579999965792}}" data-execution_count="2">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> fastcore.test <span class="im">import</span> test_eq, expect_fail</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> tempfile <span class="im">import</span> TemporaryDirectory</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="document-metadata" class="level2">
+<h2 class="anchored" data-anchor-id="document-metadata">Document metadata</h2>
+<p><a href="https://AnswerDotAI.github.io/pyskills/docs.html#doc_meta"><code>doc_meta</code></a> reads <code>(title, desc, order, has_body)</code> from <code>.ipynb</code>, <code>.qmd</code>, <code>.md</code>, or <code>.py</code>. <code>has_body</code> is <code>False</code> for frontmatter-only pages without <code>listing:</code> or body content.</p>
+<div id="c98f9d82" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-29T07:11:27.622682+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-29T07:11:27.726702+00:00&quot;,&quot;total&quot;:0.10402325299999404}}" data-execution_count="4">
+<hr>
+<p><a href="https://github.com/AnswerDotAI/pyskills/blob/main/pyskills/docs.py#L29" target="_blank" style="float:right; font-size:smaller">source</a></p>
+<section id="py_frontmatter" class="level3">
+<h3 class="anchored" data-anchor-id="py_frontmatter">py_frontmatter</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> py_frontmatter(</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    src:<span class="bu">str</span>, <span class="co"># Python module source text</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>)<span class="op">-&gt;</span><span class="bu">dict</span>: <span class="co"># Parsed YAML dict from leading `# - key: val` comments after the module docstring</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Parse <code># - key: val</code> frontmatter comments immediately after a module’s docstring</em></p>
+</section>
+</div>
+<div id="8d18bbfb" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>test_eq(py_frontmatter(<span class="st">'"""First para.</span><span class="ch">\n\n</span><span class="st">Second para.</span><span class="ch">\n</span><span class="st">"""</span><span class="ch">\n</span><span class="st"># - order:1</span><span class="ch">\n</span><span class="st"># - title:My Title</span><span class="ch">\n</span><span class="st">x = 1</span><span class="ch">\n</span><span class="st">'</span>), <span class="bu">dict</span>(order<span class="op">=</span><span class="dv">1</span>, title<span class="op">=</span><span class="st">'My Title'</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="3bd55f1b" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-29T07:11:27.730064+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-29T07:11:27.735096+00:00&quot;,&quot;total&quot;:0.005035990000010315}}" data-execution_count="6">
+<hr>
+<p><a href="https://github.com/AnswerDotAI/pyskills/blob/main/pyskills/docs.py#L67" target="_blank" style="float:right; font-size:smaller">source</a></p>
+<section id="doc_meta" class="level3">
+<h3 class="anchored" data-anchor-id="doc_meta">doc_meta</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> doc_meta(</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    path:<span class="bu">str</span> <span class="op">|</span> pathlib.Path, <span class="co"># Path to `.ipynb`, `.qmd`, `.md`, or `.py`</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>)<span class="op">-&gt;</span><span class="bu">tuple</span>[<span class="bu">str</span>, <span class="bu">str</span>, <span class="bu">float</span>, <span class="bu">bool</span>]: <span class="co"># `(title, desc, order, has_body)`</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Extract <code>(title, desc, order, has_body)</code> from frontmatter, notebook headers, or Python docstrings</em></p>
+</section>
+</div>
+<div id="655e86e7" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>test_eq(_md_meta(<span class="st">'---</span><span class="ch">\n</span><span class="st">title: Quick Guide</span><span class="ch">\n</span><span class="st">description: Start here</span><span class="ch">\n</span><span class="st">order: 2</span><span class="ch">\n</span><span class="st">---</span><span class="ch">\n\n</span><span class="st">Body.</span><span class="ch">\n</span><span class="st">'</span>), (<span class="st">'Quick Guide'</span>, <span class="st">'Start here'</span>, <span class="fl">2.0</span>, <span class="va">True</span>))</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>test_eq(_md_meta(<span class="st">'---</span><span class="ch">\n</span><span class="st">title: Tutorials</span><span class="ch">\n</span><span class="st">description: Step by step</span><span class="ch">\n</span><span class="st">order: 1</span><span class="ch">\n</span><span class="st">---</span><span class="ch">\n</span><span class="st">'</span>), (<span class="st">'Tutorials'</span>, <span class="st">'Step by step'</span>, <span class="fl">1.0</span>, <span class="va">False</span>))</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>test_eq(_md_meta(<span class="st">'---</span><span class="ch">\n</span><span class="st">title: Guides</span><span class="ch">\n</span><span class="st">listing:</span><span class="ch">\n</span><span class="st">  type: table</span><span class="ch">\n</span><span class="st">---</span><span class="ch">\n</span><span class="st">'</span>), (<span class="st">'Guides'</span>, <span class="st">''</span>, <span class="bu">float</span>(<span class="st">'inf'</span>), <span class="va">True</span>))</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>test_eq(doc_meta(Path(<span class="st">'01_llms.ipynb'</span>)), (<span class="st">'llms.txt generation'</span>, <span class="st">'Build `llms.txt` from `pkg/skill.py`'</span>, <span class="bu">float</span>(<span class="st">'inf'</span>), <span class="va">True</span>))</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>test_eq(doc_meta(Path(<span class="st">'../pyskills/docs.py'</span>))[:<span class="dv">2</span>], (<span class="st">'docs'</span>, <span class="st">'One-way resolution of `[tool.docs]` and `docs_dir` into `llms.txt`, `pkg/_modidx.py`, and Quarto `sidebar.yml`, plus `</span><span class="sc">{{</span><span class="st">&lt; doc ... &gt;</span><span class="sc">}}</span><span class="st">` shortcode expansion'</span>))</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>test_eq(_stem_title(Path(<span class="st">'03c_aio.ipynb'</span>)), <span class="st">'Aio'</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="resolving-tool.docs-and-docs_dir" class="level2">
+<h2 class="anchored" data-anchor-id="resolving-tool.docs-and-docs_dir">Resolving <code>[tool.docs]</code> and <code>docs_dir</code></h2>
+<div id="ca9eb655" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>test_eq(_parse_entry(<span class="va">None</span>, <span class="st">'pyskills.core'</span>, <span class="bu">set</span>()), [(<span class="st">'mod'</span>, <span class="st">'pyskills.core'</span>)])</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>test_eq(_parse_entry(<span class="va">None</span>, [<span class="st">'Demo'</span>, <span class="st">'https://example.com'</span>, <span class="st">'Live'</span>], <span class="bu">set</span>()), [(<span class="st">'link'</span>, <span class="st">'Demo'</span>, <span class="st">'https://example.com'</span>, <span class="st">'Live'</span>)])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="docs_tree-and-to_sidebar" class="level2">
+<h2 class="anchored" data-anchor-id="docs_tree-and-to_sidebar"><a href="https://AnswerDotAI.github.io/pyskills/docs.html#docs_tree"><code>docs_tree</code></a> and <a href="https://AnswerDotAI.github.io/pyskills/docs.html#to_sidebar"><code>to_sidebar</code></a></h2>
+<div id="1508d65b" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-29T07:11:27.743599+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-29T07:11:27.748004+00:00&quot;,&quot;total&quot;:0.004407289999988961}}" data-execution_count="10">
+<hr>
+<p><a href="https://github.com/AnswerDotAI/pyskills/blob/main/pyskills/docs.py#L162" target="_blank" style="float:right; font-size:smaller">source</a></p>
+<section id="docs_tree" class="level3">
+<h3 class="anchored" data-anchor-id="docs_tree">docs_tree</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> docs_tree(</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    root:<span class="bu">str</span> <span class="op">|</span> pathlib.Path, <span class="co"># Project root containing `pyproject.toml`</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    docs_dir:<span class="bu">str</span> <span class="op">|</span> pathlib.Path<span class="op">=</span><span class="va">None</span>, <span class="co"># Docs/notebooks directory</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>, mod_urls:<span class="bu">dict</span><span class="op">=</span><span class="va">None</span>, <span class="co"># Optional `{module: rel_url}` map</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    url_fn:<span class="op">&lt;</span>built<span class="op">-</span><span class="kw">in</span> function <span class="bu">callable</span><span class="op">&gt;=</span><span class="va">None</span>, <span class="co"># Maps doc-relative `Path` to published URL</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>)<span class="op">-&gt;</span><span class="bu">dict</span>:</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Resolve project docs into <code>{section: items | {desc?, items?, Sub: ...}}</code></em></p>
+</section>
+</div>
+<div id="073f3fd5" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-29T07:11:27.751017+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-29T07:11:27.755547+00:00&quot;,&quot;total&quot;:0.0045329109999983075}}" data-execution_count="12">
+<hr>
+<p><a href="https://github.com/AnswerDotAI/pyskills/blob/main/pyskills/docs.py#L186" target="_blank" style="float:right; font-size:smaller">source</a></p>
+<section id="to_sidebar" class="level3">
+<h3 class="anchored" data-anchor-id="to_sidebar">to_sidebar</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> to_sidebar(</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    root:<span class="bu">str</span> <span class="op">|</span> pathlib.Path, <span class="co"># Project root containing `pyproject.toml`</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    docs_dir:<span class="bu">str</span> <span class="op">|</span> pathlib.Path<span class="op">=</span><span class="va">None</span>, <span class="co"># Docs/notebooks directory</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>, prefix:<span class="bu">str</span><span class="op">=</span><span class="st">''</span>, <span class="co"># Path prefix for local pages (e.g. `'docs/'`)</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>)<span class="op">-&gt;</span><span class="bu">list</span>:</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Build Quarto <code>website.sidebar.contents</code> for local pages only</em></p>
+</section>
+</div>
+</section>
+<section id="write_sidebar-and-write_pkg_docs" class="level2">
+<h2 class="anchored" data-anchor-id="write_sidebar-and-write_pkg_docs"><a href="https://AnswerDotAI.github.io/pyskills/docs.html#write_sidebar"><code>write_sidebar</code></a> and <a href="https://AnswerDotAI.github.io/pyskills/docs.html#write_pkg_docs"><code>write_pkg_docs</code></a></h2>
+<div id="a59dc1a4" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-29T07:11:27.756609+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-29T07:11:27.761239+00:00&quot;,&quot;total&quot;:0.004633450000000039}}" data-execution_count="14">
+<hr>
+<p><a href="https://github.com/AnswerDotAI/pyskills/blob/main/pyskills/docs.py#L195" target="_blank" style="float:right; font-size:smaller">source</a></p>
+<section id="write_sidebar" class="level3">
+<h3 class="anchored" data-anchor-id="write_sidebar">write_sidebar</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> write_sidebar(</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    docs_dir:<span class="bu">str</span> <span class="op">|</span> pathlib.Path, <span class="co"># Directory where `sidebar.yml` lives</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    contents:<span class="bu">list</span>, <span class="co"># Quarto `website.sidebar.contents` list</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    marker:<span class="bu">str</span><span class="op">=</span><span class="st">'# Generated by pyskills</span><span class="ch">\n</span><span class="st">'</span>, <span class="co"># Header comment marking generated files</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    force:<span class="bu">bool</span><span class="op">=</span><span class="va">False</span>, <span class="co"># Overwrite even if existing `sidebar.yml` is hand-written</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>)<span class="op">-&gt;</span><span class="bu">bool</span>:</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Write generated <code>sidebar.yml</code> via <code>write_if_changed</code>, skipping hand-written files unless <code>force</code></em></p>
+</section>
+</div>
+<div id="6b41efd6" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-29T07:11:27.762378+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-29T07:11:27.766998+00:00&quot;,&quot;total&quot;:0.004623338000001809}}" data-execution_count="16">
+<hr>
+<p><a href="https://github.com/AnswerDotAI/pyskills/blob/main/pyskills/docs.py#L207" target="_blank" style="float:right; font-size:smaller">source</a></p>
+<section id="write_pkg_docs" class="level3">
+<h3 class="anchored" data-anchor-id="write_pkg_docs">write_pkg_docs</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> write_pkg_docs(</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    pkg_dir:<span class="bu">str</span> <span class="op">|</span> pathlib.Path, <span class="co"># Package directory where `_modidx.py` is written</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    docs:<span class="bu">dict</span>, <span class="co"># `{section: items | {desc?, items?, Sub: ...}}`</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>)<span class="op">-&gt;</span>pathlib.Path <span class="op">|</span> <span class="va">None</span>:</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Write <code>docs = ...</code> in <code>pkg/_modidx.py</code> when <code>docs</code> has link tuples; remove it otherwise</em></p>
+</section>
+</div>
+<div id="4431b684" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>_td <span class="op">=</span> TemporaryDirectory()</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>_proj <span class="op">=</span> Path(_td.name)<span class="op">/</span><span class="st">'proj'</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>_files <span class="op">=</span> {</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">'pyproject.toml'</span>: <span class="st">'[tool.docs]</span><span class="ch">\n</span><span class="st">exclude = ["unpublished"]</span><span class="ch">\n</span><span class="st">pages = [["Get Started", "index.md"]]</span><span class="ch">\n</span><span class="st">Tutorials = "tutorials"</span><span class="ch">\n</span><span class="st">Reference = ["ref/b.md", "ref"]</span><span class="ch">\n</span><span class="st">Examples = [["Demo", "https://example.com/demo", "Live"]]</span><span class="ch">\n</span><span class="st">Guides = "guides"</span><span class="ch">\n</span><span class="st">'</span>,</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">'docs/index.md'</span>: <span class="st">'# Home</span><span class="ch">\n</span><span class="st">'</span>,</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">'docs/tutorials/index.qmd'</span>: <span class="st">'---</span><span class="ch">\n</span><span class="st">title: Tutorials</span><span class="ch">\n</span><span class="st">description: Step by step</span><span class="ch">\n</span><span class="st">---</span><span class="ch">\n</span><span class="st">'</span>,</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">'docs/tutorials/start.md'</span>: <span class="st">'---</span><span class="ch">\n</span><span class="st">title: Start</span><span class="ch">\n</span><span class="st">description: First steps</span><span class="ch">\n</span><span class="st">order: 1</span><span class="ch">\n</span><span class="st">---</span><span class="ch">\n\n</span><span class="st">Body.</span><span class="ch">\n</span><span class="st">'</span>,</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">'docs/ref/a.md'</span>: <span class="st">'# Ref A</span><span class="ch">\n\n</span><span class="st">&gt; First ref</span><span class="ch">\n\n</span><span class="st">Body.</span><span class="ch">\n</span><span class="st">'</span>,</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">'docs/ref/b.md'</span>: <span class="st">'# Ref B</span><span class="ch">\n\n</span><span class="st">&gt; Second ref</span><span class="ch">\n\n</span><span class="st">Body.</span><span class="ch">\n</span><span class="st">'</span>,</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">'docs/guides/intro.md'</span>: <span class="st">'# Intro</span><span class="ch">\n\n</span><span class="st">&gt; Basics</span><span class="ch">\n\n</span><span class="st">Body.</span><span class="ch">\n</span><span class="st">'</span>,</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>    <span class="st">'docs/guides/adv/index.qmd'</span>: <span class="st">'---</span><span class="ch">\n</span><span class="st">title: Advanced</span><span class="ch">\n</span><span class="st">listing: true</span><span class="ch">\n</span><span class="st">---</span><span class="ch">\n</span><span class="st">'</span>,</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>    <span class="st">'docs/guides/adv/deep.md'</span>: <span class="st">'# Deep</span><span class="ch">\n\n</span><span class="st">&gt; Details</span><span class="ch">\n\n</span><span class="st">Body.</span><span class="ch">\n</span><span class="st">'</span>,</span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>    <span class="st">'docs/unpublished/draft.md'</span>: <span class="st">'# Draft</span><span class="ch">\n</span><span class="st">'</span>}</span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> rel, txt <span class="kw">in</span> _files.items():</span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a>    (_proj<span class="op">/</span>rel).parent.mkdir(parents<span class="op">=</span><span class="va">True</span>, exist_ok<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a>    (_proj<span class="op">/</span>rel).write_text(txt)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="6cd1d0f5" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>tree <span class="op">=</span> docs_tree(_proj, _proj<span class="op">/</span><span class="st">'docs'</span>)</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>g <span class="op">=</span> <span class="bu">dict</span>(items<span class="op">=</span>[(<span class="st">'Intro'</span>, <span class="st">'guides/intro.html.md'</span>, <span class="st">'Basics'</span>)], Advanced<span class="op">=</span>[(<span class="st">'Deep'</span>, <span class="st">'guides/adv/deep.html.md'</span>, <span class="st">'Details'</span>)])</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>exp <span class="op">=</span> <span class="bu">dict</span>(Tutorials<span class="op">=</span><span class="bu">dict</span>(desc<span class="op">=</span><span class="st">'Step by step'</span>, items<span class="op">=</span>[(<span class="st">'Start'</span>, <span class="st">'tutorials/start.html.md'</span>, <span class="st">'First steps'</span>)]),</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    Reference<span class="op">=</span>[(<span class="st">'Ref B'</span>, <span class="st">'ref/b.html.md'</span>, <span class="st">'Second ref'</span>), (<span class="st">'Ref A'</span>, <span class="st">'ref/a.html.md'</span>, <span class="st">'First ref'</span>)],</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    Examples<span class="op">=</span>[(<span class="st">'Demo'</span>, <span class="st">'https://example.com/demo'</span>, <span class="st">'Live'</span>)], Guides<span class="op">=</span>g)</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>test_eq(tree, exp)</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>sb <span class="op">=</span> to_sidebar(_proj, _proj<span class="op">/</span><span class="st">'docs'</span>, prefix<span class="op">=</span><span class="st">'docs/'</span>)</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>adv <span class="op">=</span> <span class="bu">dict</span>(section<span class="op">=</span><span class="st">'Advanced'</span>, href<span class="op">=</span><span class="st">'docs/guides/adv/index.qmd'</span>, contents<span class="op">=</span>[<span class="st">'docs/guides/adv/deep.md'</span>])</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>test_eq(sb, [{<span class="st">'text'</span>: <span class="st">'Get Started'</span>, <span class="st">'href'</span>: <span class="st">'docs/index.md'</span>}, {<span class="st">'section'</span>: <span class="st">'Tutorials'</span>, <span class="st">'contents'</span>: [<span class="st">'docs/tutorials/start.md'</span>]},</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>    {<span class="st">'section'</span>: <span class="st">'Reference'</span>, <span class="st">'contents'</span>: [<span class="st">'docs/ref/b.md'</span>, <span class="st">'docs/ref/a.md'</span>]},</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>    {<span class="st">'section'</span>: <span class="st">'Guides'</span>, <span class="st">'contents'</span>: [<span class="st">'docs/guides/intro.md'</span>, adv]}])</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> write_sidebar(_proj<span class="op">/</span><span class="st">'docs'</span>, sb) <span class="kw">and</span> <span class="kw">not</span> write_sidebar(_proj<span class="op">/</span><span class="st">'docs'</span>, sb)</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>(_proj<span class="op">/</span><span class="st">'docs'</span><span class="op">/</span><span class="st">'sidebar.yml'</span>).write_text(<span class="st">'website: </span><span class="sc">{}</span><span class="ch">\n</span><span class="st">'</span>)</span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="kw">not</span> write_sidebar(_proj<span class="op">/</span><span class="st">'docs'</span>, sb) <span class="kw">and</span> write_sidebar(_proj<span class="op">/</span><span class="st">'docs'</span>, sb, force<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>(_proj<span class="op">/</span><span class="st">'pyproject.toml'</span>).write_text(<span class="st">'[tool.docs]</span><span class="ch">\n</span><span class="st">Tutorials = "tutorials"</span><span class="ch">\n</span><span class="st">'</span>)</span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>test_eq(to_sidebar(_proj, _proj<span class="op">/</span><span class="st">'docs'</span>, prefix<span class="op">=</span><span class="st">'docs/'</span>)[<span class="dv">0</span>], <span class="st">'docs/index.md'</span>)</span>
+<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a>(_proj<span class="op">/</span><span class="st">'pyproject.toml'</span>).write_text(<span class="st">'[tool.docs]</span><span class="ch">\n</span><span class="st">exclude = ["index.md"]</span><span class="ch">\n</span><span class="st">Tutorials = "tutorials"</span><span class="ch">\n</span><span class="st">'</span>)</span>
+<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> to_sidebar(_proj, _proj<span class="op">/</span><span class="st">'docs'</span>, prefix<span class="op">=</span><span class="st">'docs/'</span>)[<span class="dv">0</span>] <span class="op">!=</span> <span class="st">'docs/index.md'</span></span>
+<span id="cb12-19"><a href="#cb12-19" aria-hidden="true" tabindex="-1"></a>sb</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="54bc9e57" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>_pkg <span class="op">=</span> _proj<span class="op">/</span><span class="st">'demo'</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>_pkg.mkdir()</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>dp <span class="op">=</span> write_pkg_docs(_pkg, tree)</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>test_eq(dp, _pkg<span class="op">/</span><span class="st">'_modidx.py'</span>)</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> write_pkg_docs(_pkg, tree) <span class="kw">is</span> <span class="va">None</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>test_eq(write_pkg_docs(_pkg, {<span class="st">'API'</span>: [<span class="st">'demo.core'</span>]}), _pkg<span class="op">/</span><span class="st">'_modidx.py'</span>)</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="kw">not</span> dp.exists()</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>dp.write_text(<span class="st">"# Autogenerated by nbdev</span><span class="ch">\n\n</span><span class="st">d = {'settings': </span><span class="sc">{}</span><span class="st">}</span><span class="ch">\n</span><span class="st">"</span>)</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>test_eq(write_pkg_docs(_pkg, tree), dp)</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">"d = {'settings': </span><span class="sc">{}</span><span class="st">}"</span> <span class="kw">in</span> dp.read_text() <span class="kw">and</span> <span class="st">'docs = '</span> <span class="kw">in</span> dp.read_text()</span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>test_eq(write_pkg_docs(_pkg, {<span class="st">'API'</span>: [<span class="st">'demo.core'</span>]}), dp)</span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> dp.exists() <span class="kw">and</span> <span class="st">"d = {'settings': </span><span class="sc">{}</span><span class="st">}"</span> <span class="kw">in</span> dp.read_text() <span class="kw">and</span> <span class="st">'docs ='</span> <span class="kw">not</span> <span class="kw">in</span> dp.read_text()</span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>_td.cleanup()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="shortcode-expansion" class="level2">
+<h2 class="anchored" data-anchor-id="shortcode-expansion">Shortcode expansion</h2>
+<p><a href="https://AnswerDotAI.github.io/pyskills/docs.html#expand_docs"><code>expand_docs</code></a> replaces <code>{{&lt; doc sym [[level]{.quarto-shortcode__-param data-is-shortcode="1" data-value="N]"} &gt;}}</code> shortcodes with rendered symbol or module documentation, skipping fenced code blocks and inline code. When YAML frontmatter sets <code>module:</code>, bare names resolve under that module first while full dotted paths still work. <a href="https://AnswerDotAI.github.io/pyskills/docs.html#mod_page"><code>mod_page</code></a> builds a standalone Markdown/Quarto page (YAML frontmatter from <code># - key: val</code> comments and module docstring paragraph 1, plus body, top-level Markdown strings, and symbols in definition order) for a Python module.</p>
+<div id="444bd6ee" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-29T07:11:27.769227+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-29T07:11:27.774418+00:00&quot;,&quot;total&quot;:0.005194834000008086}}" data-execution_count="18">
+<hr>
+<p><a href="https://github.com/AnswerDotAI/pyskills/blob/main/pyskills/docs.py#L218" target="_blank" style="float:right; font-size:smaller">source</a></p>
+<section id="docrenderer" class="level3">
+<h3 class="anchored" data-anchor-id="docrenderer">DocRenderer</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> DocRenderer(</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    sym, name:<span class="bu">str</span> <span class="op">|</span> <span class="va">None</span><span class="op">=</span><span class="va">None</span>, title_level:<span class="bu">int</span><span class="op">=</span><span class="dv">3</span>, maxline:<span class="bu">int</span><span class="op">=</span><span class="dv">110</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Markdown renderer for <a href="https://AnswerDotAI.github.io/pyskills/docs.html#expand_docs"><code>expand_docs</code></a> with a heading</em></p>
+</section>
+</div>
+<div id="a6c9ea89" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-29T07:11:27.777452+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-29T07:11:27.781903+00:00&quot;,&quot;total&quot;:0.0044534800000093355}}" data-execution_count="21">
+<hr>
+<p><a href="https://github.com/AnswerDotAI/pyskills/blob/main/pyskills/docs.py#L268" target="_blank" style="float:right; font-size:smaller">source</a></p>
+<section id="py_fences" class="level3">
+<h3 class="anchored" data-anchor-id="py_fences">py_fences</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> py_fences(</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    txt:<span class="bu">str</span>, <span class="co"># Markdown or docstring text to scan</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>)<span class="op">-&gt;</span><span class="bu">list</span>[<span class="bu">tuple</span>[<span class="bu">str</span>, <span class="bu">int</span>]]: <span class="co"># `(code, line_offset)` pairs for each top-level `{python}` fence (`line_offset` is 0-based body start in `txt`)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Extract executable <code>{python}</code> fenced code blocks and their 0-based body line offsets from Markdown <code>txt</code></em></p>
+</section>
+</div>
+<div id="be9011a1" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-29T07:11:27.783599+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-29T07:11:27.788484+00:00&quot;,&quot;total&quot;:0.004888492999995719}}" data-execution_count="23">
+<hr>
+<p><a href="https://github.com/AnswerDotAI/pyskills/blob/main/pyskills/docs.py#L289" target="_blank" style="float:right; font-size:smaller">source</a></p>
+<section id="clean_doc_md" class="level3">
+<h3 class="anchored" data-anchor-id="clean_doc_md">clean_doc_md</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> clean_doc_md(</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    txt:<span class="bu">str</span>, <span class="co"># Markdown or rendered docstring text</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>)<span class="op">-&gt;</span><span class="bu">str</span>: <span class="co"># Text with hidden `{python}` blocks dropped, `#| ` directives stripped, and `{python}` normalized to `python`</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Prepare Markdown <code>txt</code> with <code>{python}</code> fences for static docs, dropping <code>#| hide</code> blocks and stripping <code>#|</code> directives</em></p>
+</section>
+</div>
+<div id="3b602f1f" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-29T07:11:27.790681+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-29T07:11:27.796020+00:00&quot;,&quot;total&quot;:0.005341641000001118}}" data-execution_count="25">
+<hr>
+<p><a href="https://github.com/AnswerDotAI/pyskills/blob/main/pyskills/docs.py#L320" target="_blank" style="float:right; font-size:smaller">source</a></p>
+<section id="render_mod" class="level3">
+<h3 class="anchored" data-anchor-id="render_mod">render_mod</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> render_mod(</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    mod:module, <span class="co"># Imported Python module to document</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    level:<span class="bu">int</span><span class="op">=</span><span class="dv">2</span>, <span class="co"># Base heading level for top-level symbols (class methods use `sym_level + 1`)</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    renderer:<span class="bu">type</span><span class="op">=</span>DocRenderer, <span class="co"># Renderer class or callable taking `(sym, title_level=level)`</span></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    skip_first:<span class="bu">bool</span><span class="op">=</span><span class="va">False</span>, <span class="co"># Omit paragraph 1 of the module docstring (when already in YAML `description:`)</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    src:<span class="bu">str</span><span class="op">=</span><span class="va">None</span>, <span class="co"># Optional module source text (defaults to reading `mod.__file__`)</span></span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>)<span class="op">-&gt;</span><span class="bu">str</span>:</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Render a module’s docstring, top-level Markdown strings, and public classes/callables in definition order</em></p>
+</section>
+</div>
+<div id="4834eda9" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-29T07:11:27.797736+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-29T07:11:27.803167+00:00&quot;,&quot;total&quot;:0.005434121999996933}}" data-execution_count="27">
+<hr>
+<p><a href="https://github.com/AnswerDotAI/pyskills/blob/main/pyskills/docs.py#L346" target="_blank" style="float:right; font-size:smaller">source</a></p>
+<section id="mod_page" class="level3">
+<h3 class="anchored" data-anchor-id="mod_page">mod_page</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> mod_page(</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    mod_nm:<span class="bu">str</span>, <span class="co"># Dotted module name to import and render</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    path:<span class="bu">str</span> <span class="op">|</span> pathlib.Path<span class="op">=</span><span class="va">None</span>, <span class="co"># Optional `.py` path (defaults to `mod.__file__`)</span></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    level:<span class="bu">int</span><span class="op">=</span><span class="dv">2</span>, <span class="co"># Heading level for top-level module symbols (class methods use `level + 1`)</span></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    renderer:<span class="bu">type</span><span class="op">=</span>DocRenderer, <span class="co"># Renderer class or callable taking `(sym, title_level=level)`</span></span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>)<span class="op">-&gt;</span><span class="bu">str</span>:</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Render a standalone Markdown/Quarto page (YAML frontmatter + module docs) for <code>mod_nm</code></em></p>
+</section>
+</div>
+<div id="9f21d7c5" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-29T07:11:27.804540+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-29T07:11:27.809432+00:00&quot;,&quot;total&quot;:0.004894657000008351}}" data-execution_count="29">
+<hr>
+<p><a href="https://github.com/AnswerDotAI/pyskills/blob/main/pyskills/docs.py#L369" target="_blank" style="float:right; font-size:smaller">source</a></p>
+<section id="expand_docs" class="level3">
+<h3 class="anchored" data-anchor-id="expand_docs">expand_docs</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> expand_docs(</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    text:<span class="bu">str</span>, <span class="co"># Markdown or Quarto source text</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    renderer:<span class="bu">type</span><span class="op">=</span>DocRenderer, <span class="co"># Renderer class or callable taking `(sym, title_level=level)`</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>)<span class="op">-&gt;</span><span class="bu">str</span>:</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Expand <code>{{&lt; doc sym [[level]{.quarto-shortcode__-param data-is-shortcode="1" data-value="N]"} &gt;}}</code> shortcodes in <code>text</code>, skipping code blocks and inline code</em></p>
+</section>
+</div>
+<div id="fbbb3315" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>_src <span class="op">=</span> <span class="vs">r"""---</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a><span class="vs">title: Demo</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="vs">module: pyskills</span><span class="dv">.</span><span class="vs">core</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="vs">---</span></span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a><span class="vs">Use `{{&lt; doc skip</span><span class="dv">.</span><span class="vs">inline &gt;}}` in prose</span><span class="dv">.</span></span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a><span class="vs">```markdown</span></span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a><span class="vs">{{&lt; doc skip</span><span class="dv">.</span><span class="vs">fenced &gt;}}</span></span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a><span class="vs">```</span></span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a><span class="vs">{{&lt; doc doc level=2 &gt;}}</span></span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a><span class="vs">{{&lt; doc fastcore</span><span class="dv">.</span><span class="vs">docments</span><span class="dv">.</span><span class="vs">MarkdownRenderer</span><span class="dv">.</span><span class="vs">_repr_markdown_ &gt;}}</span></span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a><span class="vs">"""</span></span>
+<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a>_out <span class="op">=</span> expand_docs(_src)</span>
+<span id="cb20-16"><a href="#cb20-16" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">'`</span><span class="sc">{{</span><span class="st">&lt; doc skip.inline &gt;</span><span class="sc">}}</span><span class="st">`'</span> <span class="kw">in</span> _out <span class="kw">and</span> <span class="st">'</span><span class="sc">{{</span><span class="st">&lt; doc skip.fenced &gt;</span><span class="sc">}}</span><span class="st">'</span> <span class="kw">in</span> _out</span>
+<span id="cb20-17"><a href="#cb20-17" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">'## doc'</span> <span class="kw">in</span> _out <span class="kw">and</span> <span class="st">'### MarkdownRenderer._repr_markdown_'</span> <span class="kw">in</span> _out</span>
+<span id="cb20-18"><a href="#cb20-18" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">'---</span><span class="ch">\n\n</span><span class="st">##'</span> <span class="kw">not</span> <span class="kw">in</span> _out <span class="kw">and</span> <span class="st">'---</span><span class="ch">\n\n</span><span class="st">###'</span> <span class="kw">not</span> <span class="kw">in</span> _out</span>
+<span id="cb20-19"><a href="#cb20-19" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> expect_fail(<span class="pp">ImportError</span>, contains<span class="op">=</span><span class="st">'no_such_sym'</span>): expand_docs(<span class="st">'</span><span class="sc">{{</span><span class="st">&lt; doc pyskills.core.no_such_sym &gt;</span><span class="sc">}}</span><span class="st">'</span>)</span>
+<span id="cb20-20"><a href="#cb20-20" aria-hidden="true" tabindex="-1"></a>_crlf <span class="op">=</span> expand_docs(_src.replace(<span class="st">'</span><span class="ch">\n</span><span class="st">'</span>, <span class="st">'</span><span class="ch">\r\n</span><span class="st">'</span>))</span>
+<span id="cb20-21"><a href="#cb20-21" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> _crlf.startswith(<span class="st">'---</span><span class="ch">\r\n</span><span class="st">title: Demo</span><span class="ch">\r\n</span><span class="st">module: pyskills.core</span><span class="ch">\r\n</span><span class="st">---</span><span class="ch">\r\n</span><span class="st">'</span>) <span class="kw">and</span> <span class="st">'## doc'</span> <span class="kw">in</span> _crlf</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><a href="https://AnswerDotAI.github.io/pyskills/docs.html#render_mod"><code>render_mod</code></a>, <a href="https://AnswerDotAI.github.io/pyskills/docs.html#mod_page"><code>mod_page</code></a>, and <code>{{&lt; doc pkg.mod &gt;}}</code> render a module in AST definition order (filtered by <code>__all__</code>), interleaving non-first top-level Markdown strings (skipping <code>#| hide</code> strings), normalizing <code>{python}</code> fences via <a href="https://AnswerDotAI.github.io/pyskills/docs.html#clean_doc_md"><code>clean_doc_md</code></a>, skipping constants, and nesting symbol and method headings below any preceding section heading.</p>
+<div id="4c9f5a93" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> beta(x:<span class="bu">int</span>): <span class="st">"Beta fn"</span></span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> Alpha:</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    <span class="co">"Alpha cls"</span></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">@property</span></span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> val(<span class="va">self</span>)<span class="op">-&gt;</span><span class="bu">int</span>: <span class="st">"Val prop"</span></span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> run(<span class="va">self</span>): <span class="st">"Run meth"</span></span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>_m <span class="op">=</span> types.ModuleType(<span class="st">'_demo'</span>, <span class="st">'Summary para.</span><span class="ch">\n\n</span><span class="st">Detail para.'</span>)</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>_m.<span class="va">__all__</span> <span class="op">=</span> [<span class="st">'CONST'</span>, <span class="st">'beta'</span>, <span class="st">'Alpha'</span>]</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>_m.CONST, _m.beta, _m.Alpha <span class="op">=</span> <span class="dv">42</span>, beta, Alpha</span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a>_full <span class="op">=</span> render_mod(_m)</span>
+<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">'Summary para.'</span> <span class="kw">in</span> _full <span class="kw">and</span> <span class="st">'Detail para.'</span> <span class="kw">in</span> _full <span class="kw">and</span> <span class="st">'CONST'</span> <span class="kw">not</span> <span class="kw">in</span> _full</span>
+<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> _full.index(<span class="st">'## beta'</span>) <span class="op">&lt;</span> _full.index(<span class="st">'## Alpha'</span>) <span class="op">&lt;</span> _full.index(<span class="st">'### Alpha.val'</span>) <span class="op">&lt;</span> _full.index(<span class="st">'### Alpha.run'</span>)</span>
+<span id="cb21-15"><a href="#cb21-15" aria-hidden="true" tabindex="-1"></a>_rest <span class="op">=</span> render_mod(_m, skip_first<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb21-16"><a href="#cb21-16" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">'Summary para.'</span> <span class="kw">not</span> <span class="kw">in</span> _rest <span class="kw">and</span> <span class="st">'Detail para.'</span> <span class="kw">in</span> _rest</span>
+<span id="cb21-17"><a href="#cb21-17" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="pp">BaseException</span>.args <span class="kw">in</span> _cls_members(<span class="pp">BaseException</span>) <span class="kw">and</span> <span class="bu">str</span>.split <span class="kw">in</span> _cls_members(<span class="bu">str</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="8b457f98" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>_msrc <span class="op">=</span> <span class="st">'"""Summary para.</span><span class="ch">\n\n</span><span class="st">Detail para."""</span><span class="ch">\n\n</span><span class="st">"""## Types</span><span class="ch">\n\n</span><span class="st">```python</span><span class="ch">\n</span><span class="st"># not a heading</span><span class="ch">\n</span><span class="st">```</span><span class="ch">\n</span><span class="st">"""</span><span class="ch">\n\n</span><span class="st">class Alpha: pass</span><span class="ch">\n\n</span><span class="st">"""## Functions"""</span><span class="ch">\n\n</span><span class="st">def beta(x): pass</span><span class="ch">\n</span><span class="st">'</span></span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>_sec <span class="op">=</span> render_mod(_m, src<span class="op">=</span>_msrc)</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> _sec.index(<span class="st">'## Types'</span>) <span class="op">&lt;</span> _sec.index(<span class="st">'### Alpha'</span>) <span class="op">&lt;</span> _sec.index(<span class="st">'#### Alpha.val'</span>) <span class="op">&lt;</span> _sec.index(<span class="st">'## Functions'</span>) <span class="op">&lt;</span> _sec.index(<span class="st">'### beta'</span>)</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>_doc_md <span class="op">=</span> <span class="st">'Intro.</span><span class="ch">\n\n</span><span class="st">```</span><span class="sc">{python}</span><span class="ch">\n</span><span class="st">#| hide</span><span class="ch">\n</span><span class="st">assert 1 == 1</span><span class="ch">\n</span><span class="st">```</span><span class="ch">\n\n</span><span class="st">```</span><span class="sc">{python}</span><span class="ch">\n</span><span class="st">#| eval: false</span><span class="ch">\n</span><span class="st">x = 1</span><span class="ch">\n</span><span class="st">```</span><span class="ch">\n\n</span><span class="st">```python</span><span class="ch">\n</span><span class="st">y = 2</span><span class="ch">\n</span><span class="st">```'</span></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>test_eq(py_fences(_doc_md), [(<span class="st">'#| hide</span><span class="ch">\n</span><span class="st">assert 1 == 1'</span>, <span class="dv">3</span>), (<span class="st">'#| eval: false</span><span class="ch">\n</span><span class="st">x = 1'</span>, <span class="dv">8</span>)])</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>test_eq(clean_doc_md(_doc_md), <span class="st">'Intro.</span><span class="ch">\n\n</span><span class="st">```python</span><span class="ch">\n</span><span class="st">x = 1</span><span class="ch">\n</span><span class="st">```</span><span class="ch">\n\n</span><span class="st">```python</span><span class="ch">\n</span><span class="st">y = 2</span><span class="ch">\n</span><span class="st">```'</span>)</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>_hsrc <span class="op">=</span> <span class="st">'"""Mod doc."""</span><span class="ch">\n\n</span><span class="st">"""#| hide</span><span class="ch">\n</span><span class="st">```</span><span class="sc">{python}</span><span class="ch">\n</span><span class="st">_x = 1</span><span class="ch">\n</span><span class="st">```</span><span class="ch">\n</span><span class="st">"""</span><span class="ch">\n\n</span><span class="st">"""## Sec</span><span class="ch">\n\n</span><span class="st">```</span><span class="sc">{python}</span><span class="ch">\n</span><span class="st">#| eval: false</span><span class="ch">\n</span><span class="st">beta(1)</span><span class="ch">\n</span><span class="st">```</span><span class="ch">\n</span><span class="st">"""</span><span class="ch">\n\n</span><span class="st">def beta(x): pass</span><span class="ch">\n</span><span class="st">'</span></span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>_hrend <span class="op">=</span> render_mod(_m, src<span class="op">=</span>_hsrc)</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">'_x = 1'</span> <span class="kw">not</span> <span class="kw">in</span> _hrend <span class="kw">and</span> <span class="st">'</span><span class="sc">{python}</span><span class="st">'</span> <span class="kw">not</span> <span class="kw">in</span> _hrend <span class="kw">and</span> <span class="st">'```python</span><span class="ch">\n</span><span class="st">beta(1)</span><span class="ch">\n</span><span class="st">```'</span> <span class="kw">in</span> _hrend</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><a href="https://AnswerDotAI.github.io/pyskills/docs.html#mod_page"><code>mod_page</code></a> wraps <a href="https://AnswerDotAI.github.io/pyskills/docs.html#render_mod"><code>render_mod</code></a> with YAML frontmatter (using paragraph 1 as <code>description:</code> so Quarto does not repeat it), and <a href="https://AnswerDotAI.github.io/pyskills/docs.html#expand_docs"><code>expand_docs</code></a> expands <code>{{&lt; doc pkg.mod &gt;}}</code> inline.</p>
+<div id="97164730" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>_fm, _bd <span class="op">=</span> frontmatter(mod_page(<span class="st">'pyskills.docs'</span>))</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> _fm[<span class="st">'title'</span>] <span class="op">==</span> <span class="st">'docs'</span> <span class="kw">and</span> <span class="st">'One-way resolution'</span> <span class="kw">in</span> _fm[<span class="st">'description'</span>] <span class="kw">and</span> <span class="st">'One-way resolution'</span> <span class="kw">not</span> <span class="kw">in</span> _bd</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">'## py_frontmatter'</span> <span class="kw">in</span> _bd <span class="kw">and</span> <span class="st">'## render_mod'</span> <span class="kw">in</span> _bd <span class="kw">and</span> <span class="st">'## mod_page'</span> <span class="kw">in</span> _bd</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">'## SkillTestClass'</span> <span class="kw">in</span> expand_docs(<span class="st">'</span><span class="sc">{{</span><span class="st">&lt; doc pyskills.skill &gt;</span><span class="sc">}}</span><span class="st">'</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="symbol-index-and-linkification" class="level2">
+<h2 class="anchored" data-anchor-id="symbol-index-and-linkification">Symbol index and linkification</h2>
+<p><a href="https://AnswerDotAI.github.io/pyskills/docs.html#doclookup"><code>DocLookup</code></a> maps symbol names from installed <code>nbdev</code> entry points (plus optional live <code>extra</code> maps) to documentation and GitHub source URLs, and linkifies backticked symbols in Markdown while skipping fenced/indented code blocks and existing links. <a href="https://AnswerDotAI.github.io/pyskills/docs.html#mod_syms"><code>mod_syms</code></a> and <a href="https://AnswerDotAI.github.io/pyskills/docs.html#write_modidx"><code>write_modidx</code></a> build and persist <code>d = {'settings': ..., 'syms': ...}</code> in <code>pkg/_modidx.py</code> for non-nbdev packages.</p>
+<div id="7238a681" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-29T07:11:27.818277+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-29T07:11:27.823151+00:00&quot;,&quot;total&quot;:0.004877788000001715}}" data-execution_count="34">
+<hr>
+<p><a href="https://github.com/AnswerDotAI/pyskills/blob/main/pyskills/docs.py#L470" target="_blank" style="float:right; font-size:smaller">source</a></p>
+<section id="doclookup" class="level3">
+<h3 class="anchored" data-anchor-id="doclookup">DocLookup</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> DocLookup(</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    strip_libs:<span class="bu">tuple</span><span class="op">=</span>(), <span class="co"># Package names whose module prefixes are stripped for bare symbol lookups</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    incl_libs<span class="op">=</span><span class="va">None</span>, <span class="co"># Optional package names to restrict entry-point loading to</span></span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    skip_mods<span class="op">=</span><span class="va">None</span>, <span class="co"># Module names excluded when stripping prefixes</span></span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    ns:<span class="bu">dict</span><span class="op">=</span><span class="va">None</span>, <span class="co"># Optional namespace dict to resolve module import aliases (e.g. `np.array`)</span></span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    extra:<span class="bu">dict</span><span class="op">=</span><span class="va">None</span>, <span class="co"># Optional live `{mod: {sym: (doc_path, py_path)}}` mapping overriding installed entry points</span></span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>):</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Mapping from symbol names to documentation and source URLs</em></p>
+</section>
+</div>
+<div id="004d63f6" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-29T07:11:27.825238+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-29T07:11:27.829780+00:00&quot;,&quot;total&quot;:0.0045452699999941615}}" data-execution_count="36">
+<hr>
+<p><a href="https://github.com/AnswerDotAI/pyskills/blob/main/pyskills/docs.py#L547" target="_blank" style="float:right; font-size:smaller">source</a></p>
+<section id="write_modidx" class="level3">
+<h3 class="anchored" data-anchor-id="write_modidx">write_modidx</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> write_modidx(</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    pkg_dir:<span class="bu">str</span> <span class="op">|</span> pathlib.Path, <span class="co"># Package directory where `_modidx.py` is written</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>    syms:<span class="bu">dict</span>, <span class="co"># `{mod_nm: {qual_sym: (page_html#anchor, py_rel)}}` from `mod_syms`</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    settings:<span class="bu">dict</span>, <span class="co"># Dict with `doc_host`, `doc_baseurl`, `lib_path`, `git_url`, `branch`</span></span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>    header:<span class="bu">str</span><span class="op">=</span><span class="st">'# Autogenerated by fastship</span><span class="ch">\n</span><span class="st">'</span>, <span class="co"># File header when creating `_modidx.py`</span></span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>)<span class="op">-&gt;</span>pathlib.Path <span class="op">|</span> <span class="va">None</span>:</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Write <code>d = {'settings': ..., 'syms': ...}</code> in <code>pkg/_modidx.py</code> via <code>set_py_var</code></em></p>
+</section>
+</div>
+<div id="3da1805d" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-29T07:11:27.829869+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-29T07:11:27.835022+00:00&quot;,&quot;total&quot;:0.005155701999996154}}" data-execution_count="37">
+<hr>
+<p><a href="https://github.com/AnswerDotAI/pyskills/blob/main/pyskills/docs.py#L527" target="_blank" style="float:right; font-size:smaller">source</a></p>
+<section id="mod_syms" class="level3">
+<h3 class="anchored" data-anchor-id="mod_syms">mod_syms</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> mod_syms(</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    mod_pages:<span class="bu">dict</span>, <span class="co"># `{mod_nm: (page_html_rel, py_rel)}` mapping modules to their HTML page and source path</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>)<span class="op">-&gt;</span><span class="bu">dict</span>: <span class="co"># `{mod_nm: {qual_sym: (page_html#anchor, py_rel)}}`</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><em>Build the <code>syms</code> index mapping public modules, classes, callables, and class members to doc anchors and source paths</em></p>
+</section>
+</div>
+<div id="59f3a27c" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>_extra <span class="op">=</span> {<span class="st">'demo.api'</span>: {<span class="st">'demo.api'</span>: (<span class="st">'docs/api/api.html'</span>, <span class="st">'demo/api.py'</span>), <span class="st">'demo.api.Foo'</span>: (<span class="st">'docs/api/api.html#foo'</span>, <span class="st">'demo/api.py'</span>), <span class="st">'demo.api.Foo.bar'</span>: (<span class="st">'docs/api/api.html#foo.bar'</span>, <span class="st">'demo/api.py'</span>)}}</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>_lk <span class="op">=</span> DocLookup(extra<span class="op">=</span>_extra)</span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>test_eq(_lk.doc(<span class="st">'Foo'</span>, rel_to<span class="op">=</span><span class="st">'docs/api/other.md'</span>), <span class="st">'api.html#foo'</span>)</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>test_eq(_lk.doc(<span class="st">'Foo'</span>, rel_to<span class="op">=</span><span class="st">'docs/api/api.md'</span>), <span class="st">'#foo'</span>)</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>test_eq(_lk.doc(<span class="st">'Foo.bar'</span>, rel_to<span class="op">=</span><span class="st">'index.md'</span>), <span class="st">'docs/api/api.html#foo.bar'</span>)</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>test_eq(_lk.linkify(<span class="st">'Use `Foo` and [`Foo`](custom.html) and `Foo.bar()`.</span><span class="ch">\n</span><span class="st">```python</span><span class="ch">\n</span><span class="st">`Foo`</span><span class="ch">\n</span><span class="st">```'</span>, rel_to<span class="op">=</span><span class="st">'docs/api/other.md'</span>),</span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">'Use [`Foo`](api.html#foo) and [`Foo`](custom.html) and [`Foo.bar()`](api.html#foo.bar).</span><span class="ch">\n</span><span class="st">```python</span><span class="ch">\n</span><span class="st">`Foo`</span><span class="ch">\n</span><span class="st">```'</span>)</span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>_src_url <span class="op">=</span> _lk.code(<span class="st">'fastcore.xtras.md_sub'</span>)</span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> _src_url <span class="kw">and</span> <span class="st">'#L'</span> <span class="kw">in</span> _src_url <span class="kw">and</span> <span class="st">'#LNone'</span> <span class="kw">not</span> <span class="kw">in</span> _src_url</span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>_ms <span class="op">=</span> mod_syms({<span class="st">'pyskills.docs'</span>: (<span class="st">'docs.html'</span>, <span class="st">'pyskills/docs.py'</span>)})</span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> _ms[<span class="st">'pyskills.docs'</span>][<span class="st">'pyskills.docs.DocLookup'</span>][<span class="dv">0</span>] <span class="op">==</span> <span class="st">'docs.html#doclookup'</span> <span class="kw">and</span> _ms[<span class="st">'pyskills.docs'</span>][<span class="st">'pyskills.docs.DocLookup.linkify'</span>][<span class="dv">0</span>] <span class="op">==</span> <span class="st">'docs.html#doclookup.linkify'</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/AnswerDotAI\.github\.io\/pyskills");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+</div> <!-- /content -->
+
+
+
+
+<footer class="footer"><div class="nav-footer"><div class="nav-footer-center"><div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/AnswerDotAI/pyskills/issues/new" class="toc-action"><i class="bi bi-github"></i>Report an issue</a></li></ul></div></div></div></footer></body></html>
