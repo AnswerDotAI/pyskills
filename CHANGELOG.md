@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.44
+
+### New Features
+
+- Add `py_fences` and `clean_doc_md` to strip directives and hidden python fences, and skip hidden markdown strings in `mod_items` ([#74](https://github.com/AnswerDotAI/pyskills/issues/74))
+
+
 ## 0.0.43
 
 ### New Features
