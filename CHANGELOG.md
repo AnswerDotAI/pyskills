@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.43
+
+### New Features
+
+- Add `mod_items`, DocLookup, `mod_syms`, and `write_modidx`; support C descriptors and `split_first_para` ([#73](https://github.com/AnswerDotAI/pyskills/issues/73))
+
+
 ## 0.0.42
 
 ### New Features
