@@ -1,4 +1,5 @@
 "Command-line access to pyskills documentation."
+# - title: Command-line interface
 
 import pydoc
 from fastcore.script import call_parse
