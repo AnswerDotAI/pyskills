@@ -15,7 +15,7 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
 ]
-dependencies = ['fastaudit', 'fastcore>=2.3.8', 'pyyaml>=6.0']
+dependencies = ['fastaudit', 'fastcore>=2.3.8']
 
 [project.optional-dependencies]
 dev = ['httpx']
@@ -33,7 +33,6 @@ pyskills = "pyskills._modidx:d"
 
 [project.scripts]
 pyskills-doc = "pyskills.cli:doc_cli"
-pyskills-llms = "pyskills.llms:llms_cli"
 
 [tool.setuptools.dynamic]
 version = {attr = "pyskills.__version__"}
