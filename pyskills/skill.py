@@ -24,9 +24,9 @@ r"""Python packages register tool modules as pyskills. `list_pyskills()` lists i
 
 ### Using results
 
-- before post-processing output or converting args (e.g. `split`, slices, `str()`, `expanduser()`, path joins): `doc()` for a parameter or function doing it; none or undocumented: tell user, propose extending module, no ad hoc code    /tools, docs improve before workarounds
-- cell ends with result bare    /`print` loses custom display
-- would read better printed or reformatted: fix repr or tell user; no silent workaround
+- before post-processing output or converting args (`split`, slices, `str()`, `expanduser()`, path joins): `doc()` for a parameter or function doing it; missing or undocumented: tell user, propose extending module, no ad hoc code    /tools, docs improve before workarounds
+- bare results, not `print()`    /keeps custom display
+- reads better printed or reformatted: fix repr or tell user; no silent workaround
 - summarize docs, results unless user needs all
 """
 
