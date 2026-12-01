@@ -2,6 +2,14 @@
 
 <!-- do not remove -->
 
+## 0.0.45
+
+### New Features
+
+- Render package doc catalogs from _modidx.docs and migrate to fastship ([#76](https://github.com/AnswerDotAI/pyskills/pull/76)), thanks to [@jph00](https://github.com/jph00)
+- Remove pyskills.llms, pyskills.docs, pyskills-llms CLI, pyyaml dependency, and Quarto workflow after moving to octavo ([#75](https://github.com/AnswerDotAI/pyskills/issues/75))
+
+
 ## 0.0.44
 
 ### New Features
