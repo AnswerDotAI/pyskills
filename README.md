@@ -38,29 +38,44 @@ list_pyskills()
 ```
 
 ```output
-{'pyskills.skill': 'Pyskills is a plugin system allowing Python packages to register "skills" (units of LLM-usable functionality) via standard Python entry points. An LLM harness (e.g. solveit) discovers available pyskills without importing them, reads lightweight descriptions via AST inspection, and selectively loads chosen pyskills into context using standard imports.',
- 'llmsurgery.skill': 'Read and work with Claude Code and Codex session transcripts.',
- 'exhash.skill': 'Universal hash-verified text editing for local files. Use this when an LLM needs one safe editing interface for reading, previewing, and modifying text files.',
- 'toolslm.read_md': 'Read long Markdown documents by section number: search sections, follow links, and retrieve text by short dotted addresses, so nothing is displayed but what the task needs.',
- 'fastcore.editskill': 'Text, file, cell, and notebook editing from `fastcore.tools` and `fastcore.nbio`, plus the conventions the whole fastai editing toolkit follows. Read this before working with the editing tools in any package that shares them.',
- 'clikernel.skill': 'Use the persistent `clikernel` MCP session as the default workspace for any task advanced through live Python execution -- stateful inspection, file-editing workflows, debugging, experiments, API probes, data transforms, or notebook-style work. Read this before writing, running, or debugging Python code in a session with `clikernel` connected.',
- 'nbdev.skill': 'Author clear, executable nbdev notebooks where code, prose, examples, outputs, and tests form one coherent narrative.',
- 'tracefunc.skill': "Trace a Python function's execution at AST-line level: per-line hit counts and live variable values, via `sys.monitoring`. Use when debugging *why* code takes a branch, loops, recurses, or computes a wrong value, without editing the code under investigation or using an interactive debugger.",
- 'aidialog.dlgskill': 'Read, search, and edit dialogs and notebooks through the aidialog `Dialog`/`Message` model',
- 'remold': "Structural search and rewrite for Python source: declarative ast-grep pattern rules, LibCST matcher transforms for everything patterns can't express, and tree-based symbol queries. Use this to edit code by structure (rename calls, move methods, rewrite APIs) where regexes break and `ast` loses comments.",
- 'cordslite.skill': 'Load this skill when an agent needs to search, summarize, or find information in Discord using cordslite. It covers read-only workflows for connecting to Discord, opening a guild, orienting through channels, searching messages, reading threads, and fetching attachments.',
- 'fastmux.skill': 'Live handles for tmux sessions, windows, and panes, plus named background sessions driven by sid. Use this when code needs to read terminal screens or scrollback, drive interactive processes, build pane layouts, search text across terminals, or keep a persistent terminal session that both an agent and the user can inspect and drive.',
- 'fastcdp.skill': 'Drive Chrome via the DevTools Protocol: navigate, click and fill pages, read them as an LLM-friendly accessibility tree, buffer console/network/dialog activity for debugging, and call any raw CDP command.',
- 'rgapi.skill': 'Fast and flexible file discovery and search for Python. Use this when code needs `fd`-style file finding or `rg`-style searching.',
- 'aai_coding.coding_patterns': "Jeremy's coding style and conventions: read before writing, reviewing, or assessing any code.",
- 'aai_coding.harness_docs': 'Official docs for the current LLM harness (Claude Code or codex): read before answering questions about harness behavior, config, or features.',
- 'aai_coding.looker': 'Answer questions about images and PDFs via an isolated codex checker, without loading them into your own context (macOS-only). Use it to verify rendered output: PDFs, screenshots, captured windows.',
- 'aai_coding.write_prose': "How to write prose that doesn't read as AI slop: read before writing anything for human readers.",
- 'ghapi.skill': 'GitHub REST API access via `GhApi`, plus local git operations via `fastgit.Git`. Use this for day-to-day GitHub work: reading/creating issues and PRs, checking CI status, managing releases/branches/gists, and repo-local git operations -- all from Python, no shelling out to `gh`/`git` needed.',
- 'fastanki.skill': 'Anki flashcard tools for LLM-driven spaced repetition. Direct sqlite + AnkiWeb sync, no Anki app needed.',
- 'dialoghelper.solveitskill': 'Read, search, edit, and manage Solveit dialogs using dialoghelper.core, including dialog/message addressing, line-numbered inspection, targeted message edits, add/update/delete/copy/paste workflows, and safe editing patterns.',
- 'dialoghelper.termskill': 'Read and edit Solveit dialog (or Jupyter) .ipynb files from a CLI / script. Solveit is an online notebook application (like Jupyter with AI integration) where each notebook is called a "dialog" and is stored as an `.ipynb` file containing `code`, `note` (markdown), and `prompt` (markdown with a special delimiter) messages (aka "cells"). The `dialoghelper` package provides tools for reading, searching, adding, updating, and deleting those messages.',
- 'test.skill': 'A test skill.'}
+aai_coding.harness_docs: Official docs for the tool you are running in (Claude Code or codex): read before answering questions about its behaviour, config, or features.
+aai_pyskills.coding_patterns: Jeremy's coding style and conventions: read before writing, reviewing, or assessing any code.
+aai_pyskills.nbreview: Review and improve fastship notebooks using chkstyle findings. Read before a notebook style review. Start with `chkstyle --fix path/to/notebook.ipynb` on notebooks without substantial intentionally formatted code, such as aligned matrices or tables. Inspect the notebook and existing changes before applying it.
+aai_pyskills.understand: Read and follow when asked to use the understanding or theory skill, asked for "the Theory of X", framing an open-ended design problem, or stuck at a design impasse. Build a minimal Theory (Naur) held in a mind, separating real constraints from inherited assumptions, and testing against breaking cases, before proposing, changing, or reviewing.
+aai_pyskills.vision: Describe and transcribe images and PDFs using vision models, keeping visual content out of the caller's context.
+aai_pyskills.write_docs: How to write reference prose. Read this before writing docstrings, READMEs, API docs, PR descriptions, or commit messages. Use write-prose for messages to users or colleagues.
+aai_pyskills.write_llms: How to write docs an LLM reads: read before writing or revising `llms.txt`, pyskill docstrings, skill.md files, `SETUP.md`, prompts etc.
+aai_pyskills.write_prose: How to write narrative prose that reads as though a person wrote it: read before writing messages to users or colleagues, blog posts, essays, announcements, tutorials and explanatory guides, or anything else with the author's voice. write-docs covers reference prose.
+aai_pyskills.write_summary: How to write summaries that stand alone: read before summarizing a conversation, meeting, PR, paper, or repo change for a human reader.
+aidialog.dlgskill: Read, search, and edit notebook and dialog content through aidialog's `Dialog` and `Message` APIs (cell sources, stored outputs, prompt/reply pairs, structural ops).
+answerui.skill: Build and customise FastHTML and npm/Svelte interfaces with AnswerUI's shared CSS, native HTML, utilities and browser behavior.
+clikernel.skill: Use `clikernel` MCP as the default persistent Python workspace for file/notebook reads and edits, exploration, library checks, data reshaping and debugging. Read before writing, running or debugging Python with `clikernel` connected.
+cordslite.skill: Minimal async Discord library: REST API (`DiscordClient`), WebSocket gateway (`GatewayClient`), command-routing `Bot`, and voice recording/playback.
+dialoghelper.solveitskill: Read, search, edit, and manage Solveit dialogs using dialoghelper.core, including dialog/message addressing, line-numbered inspection, targeted message edits, add/update/delete/copy/paste workflows, and safe editing patterns.
+exhash.skill: Read, navigate and precisely edit files and notebook cells using hash-verified addresses; transfer text between files/cells, read large files, and navigate Markdown, code, notebook and linked-document hierarchies.
+fastanki.skill: Anki flashcard tools for spaced repetition. Direct sqlite and AnkiWeb sync, with no Anki app needed.
+fastasyncpg.skill: Use fastasyncpg's API idiomatically. Always read before using the lib.
+fastcdp.skill: Work with Chrome through the DevTools Protocol: inspect pages, interact with controls, and diagnose browser applications.
+fastcflare.skill: Cloudflare REST (`CloudflareApi`) and GraphQL Analytics (`CfGql`) access from Python: zones, DNS records, R2 buckets and S3 tokens, caching, Workers, and analytics. Use this instead of hand-built httpx calls against api.cloudflare.com.
+fastcore.editskill: Text, file, cell, and notebook editing from `fastcore.tools` and `fastcore.nbio`, plus conventions shared across the fastai editing toolkit. Read before using editing tools in any package that shares them.
+fastcore.skill: Write idiomatic Python with `fastcore`: `L`, `@patch`, `store_attr`, `@delegates`, `call_parse` CLIs, async/sync bridging, and concise IO/testing helpers.
+fastdecisions.skill: Offload bulk filtering, triage, classification, rubric scoring, yes/no checks, and image bounding-box localization over text, JSON, conversations, or media to fast zero-output-token decision models (Jev, Gemini, OpenAI) instead of reading large inputs into your own context.
+fastgws.skill: Use fastgws to read and work with Google Workspace and Google APIs from Python, including Workspace user administration. Use it when the task needs access to Gmail, Calendar, Drive, Docs, Sheets, Places, or another Google API published through Google's discovery documents.
+fasthtml.skill: Write and review idiomatic FastHTML apps (HTMX 4, `<hx-partial>`-first server-rendered hypermedia on Starlette, Uvicorn, and fastcore `FT` FastTags).
+fastmux.skill: Work with tmux sessions, windows, and panes from Python, plus named background sessions keyed by sid. Use this when code needs to read what is on a terminal, send input to a TUI or other rich terminal app, build pane layouts, search text across terminals, or keep a terminal open that you and the user can both see. For plain line-oriented programs (REPLs, shells, ssh) use `ptymini.skill`'s bgterm sessions instead. They share this module's wait parameters (`wait_ms`, `until=`, `settle_ms`). tmux is for when the terminal itself matters.
+fastship.skill: Build, test, document, and ship Python (notebooks or `.py`), Rust/maturin, Rust crate, Zig, npm, and web/blog projects fast.
+gclientid.skill: Create personal Google Cloud projects and OAuth clients, navigate Google Cloud Console, and load or authorize refreshable Google API tokens.
+ghapi.skill: GitHub REST (`GhApi`) and GraphQL (`GhGql`), plus local git via `fastgit` (`Git`). Read before working with GitHub issues, PRs, CI, releases, branches, or gists, or any repo-local git operations.
+jph: Jeremy's tools, which for now is just his notes system. Use if Jeremy says 'create a note', or 'check my notes' or similar.
+llmsurgery.skill: Read and work with Claude Code, Codex, and Antigravity session transcripts.
+nbdev.skill: Write, read and review nbdev notebooks as source, documentation, examples and tests. You MUST read this before any work on a project with notebooks.
+octavo.migrate: Convert Quarto sources and settings for Octavo
+octavo.skill: Build static sites, Python API docs, and `llms.txt` from Markdown, `.qmd`, notebooks, and `.py` modules; run literate `.py` tests; configure GitHub Pages.
+ptymini.skill: Drive line-oriented interactive programs in the background: REPLs, shells, ssh, debuggers. Start a pty session once, send input later, wait a bounded time for the reply, and read what arrived since your last look. Use this for CLI work. Use `fastmux` for TUIs, rich terminal apps, and terminals shared with the user.
+pyskills.skill: Python packages register tool modules as pyskills. `list_pyskills()` lists installed skills and one-line descriptions without imports. Import normally, then read `doc(module)`.
+remold: Structural search and rewrite for Python source: declarative ast-grep pattern rules, LibCST matcher transforms for everything patterns can't express, and tree-based symbol queries. Use this to edit code by structure (rename calls, move methods, rewrite APIs) where regexes break and `ast` loses comments.
+rgapi.skill: Find files, search text, and search notebook cell sources from Python with ripgrep semantics and structured results. Use for fd-style discovery, regex searches, and notebook searches returning stable cell IDs rather than escaped JSON.
+tracefunc.skill: See what a Python function did, line by line: how many times each line ran and what the variables held. Use when working out why code takes a branch, loops, recurses, or computes a wrong value, without changing that code or stepping through a debugger.
 ```
 
 ### The [`doc`](https://AnswerDotAI.github.io/pyskills/core.html#doc) and [`xdir`](https://AnswerDotAI.github.io/pyskills/core.html#xdir) functions
@@ -80,27 +95,28 @@ print(doc(pyskills.skill)[-500:])
 ```
 
 ```output
-test_func` exist to verify the system works: `doc()` them as a smoke test.
-
-## Creating pyskills
-
-`from pyskills import createskill; doc(createskill)` for how to build and register your own pyskill modules.
+print()`    /keeps custom display; reads better reformatted: fix repr or tell user
+- summarize docs/results unless user needs all
 """
 
-## types:
-- class SkillTestClass(str): ...  # Some class.
+## docs:
+### Docs
+- `doc(pyskills.core)`: Skill discovery, LLM-friendly doc rendering, the allow registry, and pyskill registration
+### API
+- `doc(pyskills.cli)`: Command-line access to pyskills documentation.
 
-## functions:
-- async def async_skill_test_func(x: int = 0) -> str: ...  # A test function…
-- def skill_test_func(x: int = 0) -> str: ...  # A test function…
-
-## elided: 1 submodules. `doc('pyskills.skill', all=True)` lists them.
+## submodules:
+  pyskills.createskill: ...  # How to create pyskill modules (`pkg.skill`, `pkg.guidance`, named skills) and generate `llms.txt` from them.
 ```
 
 For a **function**, [`doc`](https://AnswerDotAI.github.io/pyskills/core.html#doc) renders the full signature with parameter comments (docments):
 
 ```python
-doc(pyskills.skill.skill_test_func)
+from pyskills._demo import skill_test_func, SkillTestClass
+```
+
+```python
+doc(skill_test_func)
 ```
 
 ```output
@@ -112,17 +128,21 @@ def skill_test_func(
 For a class, [`doc`](https://AnswerDotAI.github.io/pyskills/core.html#doc) shows its hierarchy, docstring, full constructor documentation, and a method overview. Read a selected bound method separately for its full docments and usage notes. For dynamic APIs, use `doc(instance)` and `xdir(instance)` to discover the generated or session-bound surface:
 
 ```python
-doc(pyskills.skill.SkillTestClass)
+doc(SkillTestClass)
 ```
 
 ```output
 class SkillTestClass(str):
     """Some class.
     More info about it."""
-    def __init__(self): ...
-    def f(self, x: int = 0) -> str: ...  # A test method
+    def __init__():
+    def f(self, x: int = 0) -> str: ...  # A test method…
     @property
     def g(self) -> str: ...  # A test prop
+
+Inherited members: `doc(str)`.
+
+Overview only. Read `doc(Class.member)` for entries marked …; use an instance for dynamically bound members.
 ```
 
 ### Command line
@@ -174,14 +194,15 @@ print(doc(createskill)[:300])
 ```output
 # module pyskills.createskill:
 
-"""How to create a pyskills pyskill module.
+"""How to create pyskill modules (`pkg.skill`, `pkg.guidance`, named skills) and generate `llms.txt` from them.
 
-A pyskill is a standard Python module that registers itself via entry points so LLM hosts can discover and load it.
+notation: /why
 
-## 1. Create your module
+## Human vs LLM docs
 
-Your module needs:
-- A docstring: first paragraph is the short description shown
+Audience|Web|Python|Source
+-|-|-|-
+Human|`README.md`, `index.html`|`doc(pkg)`|`ship/index.ipynb` (fastship) or `pkg/_
 ```
 
 ## Creating pyskills
