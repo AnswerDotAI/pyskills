@@ -2,6 +2,14 @@
 
 <!-- do not remove -->
 
+## 0.0.46
+
+### New Features
+
+- Move test fixtures out of pyskills.skill into private _demo module ([#78](https://github.com/AnswerDotAI/pyskills/pull/78)), thanks to [@jph00](https://github.com/jph00)
+- Tighten pyskills.skill LLM docstring ([#77](https://github.com/AnswerDotAI/pyskills/pull/77)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.45
 
 ### New Features
