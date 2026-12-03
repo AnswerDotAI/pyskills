@@ -1,33 +1,24 @@
-r"""Python packages register tool modules as pyskills. `list_pyskills()` lists installed skills and one-line descriptions without imports. Load a module with a normal import, then read `doc(module)`.
+r"""Python packages register tool modules as pyskills. `list_pyskills()` lists installed skills and one-line descriptions without imports. Import normally, then read `doc(module)`.
 
 ### Finding skills
 
-- baseline: any startup `doc()` and `list_pyskills()` not in full in context (a summary doesn't count)
-- task-specific skills, modules: MUST `doc()` matching `list_pyskills()` entries (writing, review, style guides too, not only libraries) before first related task; skip while in full in context
-- load: normally `from <module> import *`    /`__all__` is the API
-- `_pyskills/` in dialog's opening folder or an ancestor: listed, imported normally, where host exposes them; host fixes scope, cwd changes don't move it
-- discovery grants no tool permissions
-- several fit: `doc()` each    /descriptions may omit inputs: `fastcore.tools` plain text, files; `aidialog.dlgskill` notebooks, dialogs
-- text editing: prefer `exhash.skill` where installed
-- creating, registering a skill: `doc(pyskills.createskill)`
+- baseline: run startup `doc()` calls and `list_pyskills()` not in full in context (summary doesn't count)
+- task skills/modules: MUST `doc()` matching `list_pyskills()` entries (writing, review, style guides too) before first related task; skip while in full in context; if several fit, `doc()` each    /descriptions may omit inputs
+- load: normally `from <module> import *` (`__all__` is the API); `_pyskills/` in opening folder or ancestor: listed/imported where host exposes it (cwd changes don't move scope); discovery grants no tool permissions
+- prefer `exhash.skill` for text editing where installed; creating/registering a skill: `doc(pyskills.createskill)`
 
 ### Reading docs
 
-- MUST `doc()` each function, class, method, magic in full before first use, unless in full in context; reread when out of view, overviews too; restart alone: no reason; any module
-- order: module, class or namespace, callables; batch: `doc(a, b)`
-- generated or bound API: instance, then op: `doc(page)`, `doc(page.goto)`    /class lacks per-instance ops, bound defaults
-- property: doc on class, unevaluated; magic: its implementing function, named in skill's docs
-- overview row: ending `…`: notes omitted, else full doc; `...` in body: placeholder
-- `**name` other than `**kwargs`: shared params, under `## shared params:`; pass as keywords
-- too big for `doc()`: `xdir`; doc the match before calling
-- signature, docstring, source: `info_md`, not `inspect.getsource`, `inspect.signature`, bare `?`, `??`
+- MUST `doc()` each function, class, method, or magic in full before first use unless in full in context (reread when out of view, overviews too; restart alone: no reason; any module)
+- order: module → class/namespace → callables; batch `doc(a, b)`; generated/bound API: instance then op (`doc(page)`, `doc(page.goto)`)    /class lacks bound ops/defaults
+- property: `doc()` on class unevaluated; magic: its implementing function (named in skill docs); overview row ending `…`: notes omitted, else full doc (`...` in body = placeholder); `**name` (not `**kwargs`): shared params under `## shared params:`, pass as keywords
+- too big for `doc()`: `xdir`, then `doc()` match; signature/docstring/source: `info_md`, not `inspect.getsource`, `inspect.signature`, `?`, `??`
 
 ### Using results
 
-- before post-processing output or converting args (`split`, slices, `str()`, `expanduser()`, path joins): `doc()` for a parameter or function doing it; missing or undocumented: tell user, propose extending module, no ad hoc code    /tools, docs improve before workarounds
-- bare results, not `print()`    /keeps custom display
-- reads better printed or reformatted: fix repr or tell user; no silent workaround
-- summarize docs, results unless user needs all
+- before post-processing output or converting args (`split`, slices, `str()`, `expanduser()`, path joins): check `doc()` for a param or function doing it; missing/undocumented: tell user, propose extending module, no ad hoc workaround
+- bare results, not `print()`    /keeps custom display; reads better reformatted: fix repr or tell user
+- summarize docs/results unless user needs all
 """
 
 # inspect is unused - imported to show that non-owned submodules aren't listed in doc/xdir
