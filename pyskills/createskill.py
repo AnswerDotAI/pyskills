@@ -22,7 +22,7 @@ LLM|`llms.txt`|`doc(pkg.skill)`|plain `pkg/skill.py` (never notebook-generated)
 
 ## `pkg/skill.py` structure and entry point
 
-- docstring: first paragraph = `list_pyskills()` catalog entry (only part read pre-import) and `llms.txt` `> summary` (one tight line); body = compact guide (`doc(aai_pyskills.write_llms)`)
+- docstring: first paragraph = `list_pyskills()` catalog entry (only part read pre-import) and `llms.txt` `> summary` (one tight line); body = compact guide (`doc(aai_pyskills.write_llms)`; `/why` only when not obvious)
 - body headings: use `###`+ only (never `#` or `##`)    /keeps single `# pkg` and `## Section` valid in `llms.txt` and avoids colliding with `doc()`'s own `# module` / `## types:` / `## docs:` headings
 - docs index: `pkg._modidx.docs`, when present, is final for `doc(pkg)` and `doc(pkg.skill)` (no auto-discovery)
 - `__docs__`: fallback `skill.py` catalog without `_modidx.docs` (`ast.literal_eval`, zero import): `{Section: [mod_str | (title, href[, desc]), ...] | {desc?, items?, Sub: ...}}`
@@ -84,6 +84,6 @@ my_skill = "mypkg.skill"    # key: any name
 
 - folder-local (where host enabled): public top-level `.py` module or package (`__init__.py`) in `_pyskills/` of opening folder or ancestor; no `pyproject.toml`, install, or entry point; package submodules = implementation; `_name` = private
 - host: `enable_local_skills(opening_folder)` at startup before tool layer (Solveit: dialoghelper bootstrap); scope fixed when dialog moves; details: `doc(enable_local_skills)`, `doc(pyskills.core)`
-- user-wide (personal skills; skills shared across isolated uv venvs): `pyskills_dir()`, typically `~/.local/share/pyskills/`; first `import pyskills` creates dir and writes `.pth` to `site-packages`    /importable wherever pyskills is imported
+- user-wide (personal skills; skills shared across isolated uv venvs): `pyskills_dir()`, typically `~/.local/share/pyskills/`; first `import pyskills` creates dir and writes `.pth` to `site-packages`
 - `register_pyskill('my_local.skill', docstring, code=module_source)`: creates skill + entry point there; `disable_pyskill`, `enable_pyskill`: hide, show, files kept
 """
