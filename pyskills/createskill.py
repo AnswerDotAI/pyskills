@@ -71,7 +71,7 @@ my_skill = "mypkg.skill"    # key: any name
 - generated callable: effective signature as `__signature__`, with name and instance-specific docs
 - `Annotated` descriptions: carried with generated params into `docments` and delegated wrappers
 - never document via `type(operation).__call__`    /loses generated signature, defaults
-- `_repr_markdown_`: `doc()` preserves it; use where namespace or generated object has useful doc view; data-oriented displays (e.g. accessibility tree): point readers to type's docs; plain functions/methods: none needed
+- `__pyskill_doc__(self)`: return Markdown for `doc(obj)` when introspection misses API details (e.g. GraphQL enum values); no requests. `_repr_markdown_` controls notebook display only
 
 ## Check rendered output
 

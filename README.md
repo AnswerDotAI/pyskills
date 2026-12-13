@@ -40,7 +40,7 @@ list_pyskills()
 ```output
 aai_coding.harness_docs: Official docs for the tool you are running in (Claude Code or codex): read before answering questions about its behaviour, config, or features.
 aai_pyskills.coding_patterns: Jeremy's coding style and conventions: read before writing, reviewing, or assessing any code.
-aai_pyskills.nbreview: Review and improve fastship notebooks using chkstyle findings. Read before a notebook style review. Start with `chkstyle --fix path/to/notebook.ipynb` on notebooks without substantial intentionally formatted code, such as aligned matrices or tables. Inspect the notebook and existing changes before applying it.
+aai_pyskills.nbreview: Review and improve existing fastship notebooks with chkstyle. Read with `doc(chkstyle.skill)` first.
 aai_pyskills.understand: Read and follow when asked to use the understanding or theory skill, asked for "the Theory of X", framing an open-ended design problem, or stuck at a design impasse. Build a minimal Theory (Naur) held in a mind, separating real constraints from inherited assumptions, and testing against breaking cases, before proposing, changing, or reviewing.
 aai_pyskills.vision: Describe and transcribe images and PDFs using vision models, keeping visual content out of the caller's context.
 aai_pyskills.write_docs: How to write reference prose. Read this before writing docstrings, READMEs, API docs, PR descriptions, or commit messages. Use write-prose for messages to users or colleagues.
@@ -49,6 +49,7 @@ aai_pyskills.write_prose: How to write narrative prose that reads as though a pe
 aai_pyskills.write_summary: How to write summaries that stand alone: read before summarizing a conversation, meeting, PR, paper, or repo change for a human reader.
 aidialog.dlgskill: Read, search, and edit notebook and dialog content through aidialog's `Dialog` and `Message` APIs (cell sources, stored outputs, prompt/reply pairs, structural ops).
 answerui.skill: Build and customise FastHTML and npm/Svelte interfaces with AnswerUI's shared CSS, native HTML, utilities and browser behavior.
+chkstyle.skill: Inspect, triage, and auto-fix Python and fastship notebook style with `chkstyle` (CLI and `Issues` API).
 clikernel.skill: Use `clikernel` MCP as the default persistent Python workspace for file/notebook reads and edits, exploration, library checks, data reshaping and debugging. Read before writing, running or debugging Python with `clikernel` connected.
 cordslite.skill: Minimal async Discord library: REST API (`DiscordClient`), WebSocket gateway (`GatewayClient`), command-routing `Bot`, and voice recording/playback.
 dialoghelper.solveitskill: Read, search, edit, and manage Solveit dialogs using dialoghelper.core, including dialog/message addressing, line-numbered inspection, targeted message edits, add/update/delete/copy/paste workflows, and safe editing patterns.
@@ -68,10 +69,12 @@ gclientid.skill: Create personal Google Cloud projects and OAuth clients, naviga
 ghapi.skill: GitHub REST (`GhApi`) and GraphQL (`GhGql`), plus local git via `fastgit` (`Git`). Read before working with GitHub issues, PRs, CI, releases, branches, or gists, or any repo-local git operations.
 jph: Jeremy's tools, which for now is just his notes system. Use if Jeremy says 'create a note', or 'check my notes' or similar.
 llmsurgery.skill: Read and work with Claude Code, Codex, and Antigravity session transcripts.
+macscript.skill: Search macOS AppleScript `.sdef` dictionaries on any OS (`macscript.asvocab`) and automate macOS apps via `appscript` (`macscript.word`, macOS only).
 ptymini.skill: Drive line-oriented interactive programs in the background: REPLs, shells, ssh, debuggers. Start a pty session once, send input later, wait a bounded time for the reply, and read what arrived since your last look. Use this for CLI work. Use `fastmux` for TUIs, rich terminal apps, and terminals shared with the user.
 pyskills.skill: Python packages register tool modules as pyskills. `list_pyskills()` lists installed skills and one-line descriptions without imports. Import normally, then read `doc(module)`.
 remold: Structural search and rewrite for Python source: declarative ast-grep pattern rules, LibCST matcher transforms for everything patterns can't express, and tree-based symbol queries. Use this to edit code by structure (rename calls, move methods, rewrite APIs) where regexes break and `ast` loses comments.
 rgapi.skill: Find files, search text, and search notebook cell sources from Python with ripgrep semantics and structured results. Use for fd-style discovery, regex searches, and notebook searches returning stable cell IDs rather than escaped JSON.
+solvelink.skill: Drive Chrome (`JsCDP`), duplex `/api/wsx` relay channels (`Channel`), and macOS AppleScript + `.sdef` dictionaries (`osa`, `word`, `xl`, `ppt`, `sd`, `sdfind`) from a Solveit kernel.
 tracefunc.skill: See what a Python function did, line by line: how many times each line ran and what the variables held. Use when working out why code takes a branch, loops, recurses, or computes a wrong value, without changing that code or stepping through a debugger.
 ```
 
@@ -83,16 +86,37 @@ Once you've found a pyskill you want to use, import its module using standard py
 import pyskills.skill
 ```
 
-Use [`doc()`](https://AnswerDotAI.github.io/pyskills/core.html#doc) to read its full documentation. [`doc()`](https://AnswerDotAI.github.io/pyskills/core.html#doc) works on modules, classes, and functions, rendering LLM-friendly output in each case.
+Use [`doc()`](https://AnswerDotAI.github.io/pyskills/core.html#doc) to read the documentation for modules, classes, functions and instances.
 
 For a **module**, [`doc`](https://AnswerDotAI.github.io/pyskills/core.html#doc) shows its docstring, public classes and functions with signatures and first docstring line, submodules, and any `__docs__` cross-references. Calling `doc(pkg)` on a package renders its docstring, module summaries (even without `skill.py`), and a `LLM docs: doc('pkg.skill')` pointer when `pkg/skill.py` exists without importing it, while `doc(pkg.skill)` renders the compact LLM guide and its module/doc cross-references:
 
 ```python
-print(doc(pyskills.skill)[-500:])
+doc(pyskills.skill)
 ```
 
 ```output
-print()`    /keeps custom display; reads better reformatted: fix repr or tell user
+# module pyskills.skill:
+
+"""Python packages register tool modules as pyskills. `list_pyskills()` lists installed skills and one-line descriptions without imports. Import normally, then read `doc(module)`.
+
+### Finding skills
+
+- baseline: run startup `doc()` calls and `list_pyskills()` not in full in context (summary doesn't count)
+- task skills/modules: MUST `doc()` matching `list_pyskills()` entries (writing, review, style guides too) before first related task; skip while in full in context; if several fit, `doc()` each    /descriptions may omit inputs
+- load: normally `from <module> import *` (`__all__` is the API); `_pyskills/` in opening folder or ancestor: listed/imported where host exposes it (cwd changes don't move scope); discovery grants no tool permissions
+- prefer `exhash.skill` for text editing where installed; creating/registering a skill: `doc(pyskills.createskill)`
+
+### Reading docs
+
+- MUST `doc()` each function, class, method, or magic in full before first use unless in full in context (reread when out of view, overviews too; restart alone: no reason; any module)
+- order: module → class/namespace → callables; batch `doc(a, b)`; generated/bound API: instance then op (`doc(page)`, `doc(page.goto)`)    /class lacks bound ops/defaults
+- property: `doc()` on class unevaluated; magic: its implementing function (named in skill docs); overview row ending `…`: notes omitted, else full doc (`...` in body = placeholder); `**name` (not `**kwargs`): shared params under `## shared params:`, pass as keywords
+- too big for `doc()`: `xdir`, then `doc()` match; signature/docstring/source: `info_md`, not `inspect.getsource`, `inspect.signature`, `?`, `??`
+
+### Using results
+
+- before post-processing output or converting args (`split`, slices, `str()`, `expanduser()`, path joins): check `doc()` for a param or function doing it; missing/undocumented: tell user, propose extending module, no ad hoc workaround
+- `doc(obj)` for the API, bare `obj` for the value (not `print(obj)`)    /keeps custom display; reads better reformatted: fix repr or tell user
 - summarize docs/results unless user needs all
 """
 
@@ -122,7 +146,9 @@ def skill_test_func(
 )->str: # the output"""A test function"""
 ```
 
-For a class, [`doc`](https://AnswerDotAI.github.io/pyskills/core.html#doc) shows its hierarchy, docstring, full constructor documentation, and a method overview. Read a selected bound method separately for its full docments and usage notes. For dynamic APIs, use `doc(instance)` and `xdir(instance)` to discover the generated or session-bound surface:
+For a class, [`doc`](https://AnswerDotAI.github.io/pyskills/core.html#doc) shows its hierarchy, docstring, constructor and methods. Read a bound method separately for its full docments and usage notes.
+
+Displaying an object shows its value. `doc(obj)` describes its API. For an ordinary instance this is the class documentation. For dynamic APIs, `doc(obj)` and `xdir(obj)` can show the generated or session-bound members. To supply custom documentation for an instance, define `__pyskill_doc__(self)` on the class and return the Markdown you want `doc(obj)` to show.
 
 ```python
 doc(SkillTestClass)
@@ -178,14 +204,14 @@ An object can also define `__allow__`, returning a list of items to register in 
 
 Skill modules typically call [`allow()`](https://AnswerDotAI.github.io/pyskills/core.html#allow) at module level, so permissions are registered automatically when the pyskill is imported. When `safepyrun`'s `RunPython` executes LLM-generated code, pure computation just runs; an operation with side effects is only permitted when it happens inside a registered callable.
 
-The `pyskills.skill` module used in the examples above is itself registered as a pyskill entry point. It ships with pyskills both as a working sample and as a self-documenting pyskill that explains the system itself. Its docstring's "Creating pyskills" section cross-references `pyskills.createskill`, a companion module (not registered as an entry point, so not shown in [`list_pyskills()`](https://AnswerDotAI.github.io/pyskills/core.html#list_pyskills)) that documents how to build your own pyskills:
+The guide in `pyskills.skill` points to `pyskills.createskill` for details about writing skills. The guide has an entry point. The companion module doesn't, so only the guide appears in [`list_pyskills()`](https://AnswerDotAI.github.io/pyskills/core.html#list_pyskills):
 
 ```python
 from pyskills import createskill
 ```
 
 ```python
-print(doc(createskill)[:300])
+print(doc(createskill).partition('## Module roles')[0])
 ```
 
 ```output
@@ -199,7 +225,11 @@ notation: /why
 
 Audience|Web|Python|Source
 -|-|-|-
-Human|`README.md`, `index.html`|`doc(pkg)`|`ship/index.ipynb` (fastship) or `pkg/_
+Human|`README.md`, `index.html`|`doc(pkg)`|`ship/index.ipynb` (fastship) or `pkg/__init__.py`
+LLM|`llms.txt`|`doc(pkg.skill)`|plain `pkg/skill.py` (never notebook-generated)
+
+- human pitch, install, narrative: never in `skill.py` or `llms.txt`
+- `doc(pkg)`: `__init__.py` docs, API, module summaries (`_modidx.docs` or `pkg_mods`, `skill.py` optional); `LLM docs: doc('pkg.skill')` via `find_spec_noimport` if present    /no import-time `allow()` side effects
 ```
 
 ## Creating pyskills
