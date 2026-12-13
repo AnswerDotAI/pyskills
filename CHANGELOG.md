@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.47
+
+### New Features
+
+- Make `doc(obj)` describe an object’s API rather than display its contents ([#79](https://github.com/AnswerDotAI/pyskills/pull/79)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.46
 
 ### New Features
