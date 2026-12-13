@@ -26,7 +26,7 @@ For a class, it lists public members and a non-default constructor. A plain inst
 
 An overview line ending in `…` has more documentation than it shows. Read `doc(callable)` before using that operation to see its parameter docments and remaining docstring.
 
-Class and namespace overviews inspect properties without evaluating them. An object's custom `_repr_markdown_` supplies its own display, including generated API documentation or a data-oriented result view.
+For an ordinary instance, `doc(obj)` shows the class documentation. For dynamic APIs, it lists the members available on that instance. Neither overview evaluates properties. A class can define `__pyskill_doc__(self)` to return its own instance documentation as Markdown. Displaying the object itself still uses its usual representation.
 
 Set `__pyskill_sigs__ = False` when listings are too large for an overview. Set it at module level for a module, or on the class for an instance. If the object serves some names through `__getattr__`, `doc()` hides only those and lists the rest. Otherwise it hides every entry except submodules. The overview keeps the docstring, reports how many entries it hid, and points to `xdir`, `docfind` and `all=True`.
 
@@ -327,14 +327,12 @@ def _doc1(sym, all=False):
     if isinstance(sym, str): sym = resolve(sym)
     if isinstance(sym, types.ModuleType): return _doc_module(sym, all)
     try:
-        if isinstance(sym, type) and getattr(sym, '__name__', ''): return PrettyString(_doc_class(sym))
-        if hasattr(sym, '_repr_markdown_'): return PrettyString(sym._repr_markdown_())
-        if _dynamic(sym): return _doc_instance(sym, all)
-        if (callable(sym) and can_render(sym)) or inspect.isgetsetdescriptor(sym) or inspect.ismemberdescriptor(sym): return PrettyString(MarkdownRenderer(sym))
-    except Exception as e: return PrettyString(f'{docstring(sym)}\n(doc render failed: {type(e).__name__}: {e})'.strip())
-    if '__str__' in type(sym).__dict__: return str(sym)
-    if '__repr__' in type(sym).__dict__: return repr(sym)
-    return PrettyString(MarkdownRenderer(sym))
+        if isinstance(sym, type): return _doc_class(sym)
+        if render := getattr(type(sym), '__pyskill_doc__', None): return render(sym)
+        if _dynamic(sym) or isinstance(sym, types.SimpleNamespace): return _doc_instance(sym, all)
+        if callable(sym) or inspect.isdatadescriptor(sym): return str(MarkdownRenderer(sym))
+        return _doc_class(type(sym))
+    except Exception as e: return f'{docstring(sym)}\n(doc render failed: {type(e).__name__}: {e})'.strip()
 
 @allow
 def doc(
@@ -342,8 +340,8 @@ def doc(
     *syms:str|object,  # More objects: each doc appended as its own blank-line-separated section
     all:bool=False    # Show symbol listings elided by `__pyskill_sigs__=False`?
 )->str: # A `FullString`: IPython renders a bare final call; assign it to skip rendering
-    "Full callable documentation or a module/class/namespace overview; custom Markdown displays are preserved"
-    return FullString('\n\n'.join(str(_doc1(s, all)) for s in (sym, *syms)))
+    "API documentation for a module, class, callable or instance"
+    return FullString('\n\n'.join(_doc1(s, all) for s in (sym, *syms)))
 
 # %% #90aae7aa
 class _N:

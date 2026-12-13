@@ -17,7 +17,7 @@ r"""Python packages register tool modules as pyskills. `list_pyskills()` lists i
 ### Using results
 
 - before post-processing output or converting args (`split`, slices, `str()`, `expanduser()`, path joins): check `doc()` for a param or function doing it; missing/undocumented: tell user, propose extending module, no ad hoc workaround
-- bare results, not `print()`    /keeps custom display; reads better reformatted: fix repr or tell user
+- `doc(obj)` for the API, bare `obj` for the value (not `print(obj)`)    /keeps custom display; reads better reformatted: fix repr or tell user
 - summarize docs/results unless user needs all
 """
 
