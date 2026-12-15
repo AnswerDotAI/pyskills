@@ -2,6 +2,14 @@
 
 <!-- do not remove -->
 
+## 0.0.48
+
+### New Features
+
+- Add IPython extension and pin fastaudit>=0.2.10 ([#80](https://github.com/AnswerDotAI/pyskills/pull/80)), thanks to [@jph00](https://github.com/jph00)
+- Added explicit from .core import __all__ ([#64](https://github.com/AnswerDotAI/pyskills/pull/64)), thanks to [@kafkasl](https://github.com/kafkasl)
+
+
 ## 0.0.47
 
 ### New Features
