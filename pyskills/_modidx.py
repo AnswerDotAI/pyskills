@@ -93,7 +93,8 @@ d = { 'settings': { 'branch': 'main',
                                'pyskills.core._LocalSkills.find_spec': ('core.html#_localskills.find_spec', 'pyskills/core.py'),
                                'pyskills.core._LocalSkills.find_distributions': ( 'core.html#_localskills.find_distributions',
                                                                                   'pyskills/core.py'),
-                               'pyskills.core.enable_local_skills': ('core.html#enable_local_skills', 'pyskills/core.py')},
+                               'pyskills.core.enable_local_skills': ('core.html#enable_local_skills', 'pyskills/core.py'),
+                               'pyskills.core.load_ipython_extension': ('core.html#load_ipython_extension', 'pyskills/core.py')},
             'pyskills.cli': { 'pyskills.cli': ('api/cli.html', 'pyskills/cli.py'),
                               'pyskills.cli.doc_cli': ('api/cli.html#doc_cli', 'pyskills/cli.py')}}}
 
