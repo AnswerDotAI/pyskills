@@ -83,7 +83,7 @@ my_skill = "mypkg.skill"    # key: any name
 ## Without packaging
 
 - folder-local (where host enabled): public top-level `.py` module or package (`__init__.py`) in `_pyskills/` of opening folder or ancestor; no `pyproject.toml`, install, or entry point; package submodules = implementation; `_name` = private
-- host: `enable_local_skills(opening_folder)` at startup before tool layer (Solveit: dialoghelper bootstrap); scope fixed when dialog moves; details: `doc(enable_local_skills)`, `doc(pyskills.core)`
+- host: `enable_local_skills(opening_folder)` at startup before tool layer (e.g. `%load_ext pyskills`); scope fixed when dialog moves; details: `doc(enable_local_skills)`, `doc(pyskills.core)`
 - user-wide (personal skills; skills shared across isolated uv venvs): `pyskills_dir()`, typically `~/.local/share/pyskills/`; first `import pyskills` creates dir and writes `.pth` to `site-packages`
 - `register_pyskill('my_local.skill', docstring, code=module_source)`: creates skill + entry point there; `disable_pyskill`, `enable_pyskill`: hide, show, files kept
 """
