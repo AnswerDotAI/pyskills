@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.49
+
+### New Features
+
+- Bound local skill search by HOME/root, skip unreadable files, load via `spec_from_file_location`, and guard site-packages checks ([#82](https://github.com/AnswerDotAI/pyskills/issues/82))
+
+
 ## 0.0.48
 
 ### New Features
