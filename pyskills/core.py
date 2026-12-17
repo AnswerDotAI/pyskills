@@ -34,7 +34,7 @@ Packages show their module summaries under `## docs:` (from a published `_modidx
 
 You don't need to build a package to add a personal pyskill. Put its module in the user pyskills directory under XDG data home. Pyskills adds that directory to `sys.path`. Package entry points remain an option for skills you distribute with a library.
 
-Call `enable_local_skills(folder)` when opening a dialog to find skills near that folder. It searches `_pyskills/` in the opening folder and each ancestor. Public top-level `.py` files and packages supply skill entry points. A package uses its `__init__.py` as the skill module. Its other modules remain ordinary implementation modules. Names starting with an underscore are private.
+Call `enable_local_skills(folder, root=None)` when opening a dialog to find skills near that folder. It searches `_pyskills/` in the opening folder and each ancestor, stopping at the deepest containing `$HOME` or `root` boundary and skipping unreadable directories or files. Public top-level `.py` files and packages supply skill entry points. A package uses its `__init__.py` as the skill module. Its other modules remain ordinary implementation modules. Names starting with an underscore are private.
 
 The nearest folder wins when local folders contain the same name. A name that conflicts with an import outside those folders raises an error instead of replacing that import.
 
@@ -735,17 +735,19 @@ def ensure_pyskills_dir():
     if sd in sys.path: return
     Path(sd).mkdir(parents=True, exist_ok=True)
     sps = site.getsitepackages()
-    try: sps.append(site.getusersitepackages())
-    except AttributeError: pass
+    if site.ENABLE_USER_SITE:
+        try: sps.append(site.getusersitepackages())
+        except AttributeError: pass
     for sp in sps:
         pth = Path(sp) / 'pyskills.pth'
-        if pth.exists() and sd in pth.read_text(): break
         try:
+            if pth.exists() and sd in pth.read_text(): break
             Path(sp).mkdir(parents=True, exist_ok=True)
             pth.write_text(sd + '\n')
             break
         except (PermissionError, OSError): pass
     sys.path.append(sd)
+
 
 # %% #2b3b357f
 ensure_pyskills_dir()
@@ -796,7 +798,6 @@ def delete_pyskill(name):
 
 # %% #785498bf
 from importlib.metadata import Distribution, DistributionFinder
-from importlib.machinery import PathFinder
 
 # %% #dd1a7b43
 class _LocalSkillDistribution(Distribution):
@@ -806,19 +807,31 @@ class _LocalSkillDistribution(Distribution):
         if filename=='entry_points.txt': return '[pyskills]\n' + '\n'.join(f'{n} = {n}' for n in self.finder.sources())
     def locate_file(self, path): return self.finder.folder/path
 
+def _local_roots(folder, root=None):
+    stops = {Path(v).expanduser().resolve() for v in (os.environ.get('HOME'), root) if v}
+    dirs = []
+    for p in (folder, *folder.parents):
+        dirs.append(p/'_pyskills')
+        if p in stops: break
+    return dirs
+
 class _LocalSkills(DistributionFinder):
     _pyskills_local = True
-    def __init__(self, folder):
+    def __init__(self, folder, root=None):
         self.folder = folder
-        self.roots = [str(p/'_pyskills') for p in (folder, *folder.parents)]
+        self.root = root
+        self.roots = _local_roots(folder, root)
 
     def sources(self):
         res = {}
         for root in self.roots:
-            for p in sorted(Path(root).glob('*')):
+            for p in sorted(root.glob('*')):
                 name = p.stem if p.suffix=='.py' else p.name
-                src = p if p.is_file() and p.suffix=='.py' else p/'__init__.py'
-                if name.isidentifier() and not name.startswith('_') and src.is_file(): res.setdefault(name, src)
+                try:
+                    src = p if p.is_file() and p.suffix=='.py' else p/'__init__.py'
+                    ok = name.isidentifier() and not name.startswith('_') and src.is_file() and os.access(src, os.R_OK)
+                except PermissionError: continue
+                if ok: res.setdefault(name, src)
         return res
 
     def check_names(self):
@@ -828,7 +841,9 @@ class _LocalSkills(DistributionFinder):
                 raise ValueError(f'Local skill {name!r} conflicts with an existing import at {spec.origin!r}')
 
     def find_spec(self, fullname, path=None, target=None):
-        if path is None and fullname in self.sources(): return PathFinder.find_spec(fullname, self.roots, target)
+        if path is None and (src := self.sources().get(fullname)):
+            locs = [str(src.parent)] if src.name=='__init__.py' else None
+            return importlib.util.spec_from_file_location(fullname, src, submodule_search_locations=locs)
 
     def find_distributions(self, context=DistributionFinder.Context()):
         if context.name and re.sub(r'[-_.]+', '-', context.name).lower()!='pyskills-local': return
@@ -836,22 +851,24 @@ class _LocalSkills(DistributionFinder):
         self.check_names()
         yield _LocalSkillDistribution(self)
 
-
 # %% #762f7eed
 def enable_local_skills(
     folder:str|Path, # Opening directory whose ancestor _pyskills folders supply skills; expands ~ and resolves relative paths
+    root:str|Path|None=None, # Optional ancestor boundary directory where `_pyskills/` search stops; expands ~ and resolves relative paths
 )->DistributionFinder: # The installed finder; repeated activation for the same directory returns it
     """Enable folder-local skill imports and entry points for this interpreter.
 
-    Call once at host startup. Later cwd changes do not alter the scope. A different folder after activation raises ValueError; use a new kernel. Local skill names conflicting with other importable modules also raise ValueError. No skill code is executed during activation or discovery, and no metadata files are written.
+    Call once at host startup. Later cwd changes do not alter the scope. Ancestor `_pyskills/` search stops at the deepest containing `$HOME` or `root` boundary and skips unreadable entries. A different folder or boundary root after activation raises ValueError; use a new kernel. Local skill names conflicting with other importable modules also raise ValueError. No skill code is executed during activation or discovery, and no metadata files are written.
     """
     folder = Path(folder).expanduser().resolve()
     if not folder.is_dir(): raise NotADirectoryError(folder)
+    root = Path(root).expanduser().resolve() if root else None
     for finder in sys.meta_path:
         if not getattr(finder, '_pyskills_local', False): continue
-        if finder.folder!=folder: raise ValueError(f'Local skills already enabled for {finder.folder}')
+        if finder.folder!=folder or (root is not None and finder.root!=root):
+            raise ValueError(f'Local skills already enabled for {finder.folder}')
         return finder
-    finder = _LocalSkills(folder)
+    finder = _LocalSkills(folder, root)
     finder.check_names()
     sys.meta_path.append(finder)
     importlib.invalidate_caches()

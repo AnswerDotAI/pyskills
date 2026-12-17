@@ -51,3 +51,27 @@ year = 2026''')
         sys.meta_path.remove(finder)
         for name in ('orchard_tools', 'orchard_checks', 'orchard_checks.helpers', 'orchard_season'): sys.modules.pop(name, None)
         importlib.invalidate_caches()
+
+
+def test_local_skills_bounds_and_unreadable(tmp_path, monkeypatch):
+    root,home,shared = tmp_path/'data',tmp_path/'data'/'home'/'u1',tmp_path/'data'/'shared'
+    for p in (tmp_path/'_pyskills'/'above.py', root/'_pyskills'/'root_sk.py', home/'_pyskills'/'mine.py',
+        shared/'_pyskills'/'root_sk.py', shared/'_pyskills'/'locked_pkg'/'__init__.py'):
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text('"""s."""\n')
+    for d in (home/'sub', shared/'sub'): d.mkdir()
+    monkeypatch.setenv('HOME', str(home))
+    locked,non_root = (shared/'_pyskills'/'root_sk.py', shared/'_pyskills'/'locked_pkg'),os.geteuid() != 0
+    if non_root:
+        for p in locked: p.chmod(0)
+    try:
+        for folder,want,miss in ((home/'sub', {'mine'}, {'root_sk', 'above'}), (shared/'sub', {'root_sk'}, {'mine', 'above'} | ({'locked_pkg'} if non_root else set()))):
+            finder = enable_local_skills(folder, root=root)
+            try:
+                assert enable_local_skills(folder) is finder
+                assert want <= (sks := set(list_pyskills())) and not (miss & sks)
+            finally:
+                sys.meta_path.remove(finder)
+                importlib.invalidate_caches()
+    finally:
+        for p,m in zip(locked, (0o644, 0o755)): p.chmod(m)
