@@ -4,7 +4,6 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pyskills"
-dynamic = ["version"]
 description = "Python-native skills system"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -16,6 +15,7 @@ classifiers = [
     "Programming Language :: Python :: 3 :: Only",
 ]
 dependencies = ['fastaudit>=0.2.10', 'fastcore>=2.3.8']
+version = "0.0.50"
 
 [project.optional-dependencies]
 dev = ['httpx']
@@ -32,9 +32,6 @@ Documentation = "https://AnswerDotAI.github.io/pyskills/"
 pyskills = "pyskills._modidx:d"
 [project.scripts]
 pyskills-doc = "pyskills.cli:doc_cli"
-
-[tool.setuptools.dynamic]
-version = {attr = "pyskills.__version__"}
 
 [tool.setuptools.packages.find]
 include = ["pyskills"]

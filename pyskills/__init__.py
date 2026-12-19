@@ -4,8 +4,5 @@ pyskills is a plugin system that lets Python packages register "skills" (units o
 
 It includes `list_pyskills()` for discovery, `doc()` for rendering module/class/function documentation in LLM-friendly format, `xdir()` for listing a module or class's public symbols, and an `allow()` system for registering safe callable access in sandboxed environments. Skills can be installed as regular packages with entry points, or dropped into an XDG data directory for quick local use."""
 
-__version__ = "0.0.50"
-
-
 from .core import *
 from .core import __all__
