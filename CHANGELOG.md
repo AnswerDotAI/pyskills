@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.50
+
+### Bug Fixes
+
+- Use the supplied source for module documentation ([#83](https://github.com/AnswerDotAI/pyskills/pull/83)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.49
 
 ### New Features
