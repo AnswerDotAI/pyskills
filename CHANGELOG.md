@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.52
+
+### Bug Fixes
+
+- Find sibling modules in docfind searches ([#85](https://github.com/AnswerDotAI/pyskills/pull/85)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.51
 
 ### Bug Fixes
