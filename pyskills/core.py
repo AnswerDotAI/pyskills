@@ -132,8 +132,11 @@ __pytools__ = collections.defaultdict(set)
 def _set_wrapped(o, name, f=None):
     try:
         if f is None: f = getattr(o, name)
-        if callable(f): setattr(o, name, track_call(f))
+        if callable(f):
+            f = track_call(f)
+            setattr(o, name, f)
     except (AttributeError, TypeError): pass
+    return f
 
 # %% #a7f5fc60
 def _allow_owner(o):
@@ -166,15 +169,13 @@ def allow(*c, allow_policy=None): # Callable that raises if call not allowed
         if isinstance(o, dict):
             for k,v in o.items(): register(k,v)
             return
-        res = track_call(o) if callable(o) else o
         if callable(o) and not isinstance(o, type) and not inspect.isroutine(o) and not hasattr(o, '__qualname__'):
             __pytools__[o].add(_wrap('__call__'))
             _set_wrapped(type(o), '__call__')
-        else:
-            owner = _allow_owner(o)
-            __pytools__[owner].add(_wrap(o.__name__))
-            _set_wrapped(owner, o.__name__, o)
-        return res
+            return o
+        owner = _allow_owner(o)
+        __pytools__[owner].add(_wrap(o.__name__))
+        return _set_wrapped(owner, o.__name__, o)
 
     for o in c: res = one(o)
     if len(c)==1 and callable(c[0]): return res
@@ -310,6 +311,7 @@ def xdir(
 def _member(sym, name):
     raw = inspect.getattr_static(sym, name, None)
     if inspect.isdatadescriptor(raw): return raw
+    if isinstance(raw, functools.cached_property): return raw.func
     return getattr(sym, name)
 
 def _xdir(sym, names=None):
@@ -333,7 +335,6 @@ def _elision(sym, hidden, served):
 
 # %% #15e66852
 def _doc1(sym, all):
-    if isinstance(sym, str): sym = resolve(sym)
     if isinstance(sym, types.ModuleType): return _doc_module(sym, all)
     try:
         if isinstance(sym, type): return _doc_class(sym)
@@ -350,7 +351,7 @@ def doc(
     all:bool=False    # Show symbol listings elided by `__pyskill_sigs__=False`?
 )->str: # A `FullString`: IPython renders a bare final call; assign it to skip rendering
     "API documentation for a module, class, callable or instance"
-    return FullString('\n\n'.join(_doc1(s, all) for s in (sym, *syms)))
+    return FullString('\n\n'.join(_doc1(resolve(s), all) for s in (sym, *syms)))
 
 # %% #90aae7aa
 class _N:
@@ -371,7 +372,7 @@ def _ann(a): return _N(_fmt_ann(a)) if a is not inspect._empty else a
 
 # %% #3669a5e6
 def fmt_sig(f, ps=None):
-    try: s = signature_ex(f)
+    try: s = f if isinstance(f, inspect.Signature) else signature_ex(f)
     except (ValueError, TypeError): return '(...)'
     ps = [p.replace(annotation=_ann(p.annotation)) for p in (s.parameters.values() if ps is None else ps)]
     return str(s.replace(parameters=ps, return_annotation=_ann(s.return_annotation)))
@@ -454,12 +455,11 @@ def _norm_items(val) -> list:
         return res + [('sub', k, _norm_items(v)) for k, v in val.items() if k not in ('desc', 'items')]
     return [('mod', o) if isinstance(o, str) else ('link', o[0], o[1], o[2] if len(o)>2 else '') for o in (val or [])]
 
-def _walk_mods(its) -> set:
-    res = set()
-    for it in its:
-        if it[0]=='mod': res.add(it[1])
-        elif it[0]=='sub': res |= _walk_mods(it[2])
-    return res
+def _doc_refs(sections):
+    for _,items in sections:
+        for it in items:
+            if it[0]=='sub': yield from _doc_refs([it[1:]])
+            elif it[0] in ('mod','link'): yield it[0],it[1]
 
 def norm_docs(
     docs:dict|None, # `{section: [mod_str | (title, href[, desc]), ...] | {desc?, items?, Sub: ...}}`
@@ -469,13 +469,12 @@ def norm_docs(
 )->list: # `[(section, [('mod', name) | ('link', title, href, desc) | ('desc', text) | ('sub', name, items), ...]), ...]`
     "Normalize `__docs__` and append auto-discovered `guidance` (`Docs`) and sibling modules (`API`)"
     sects = {sec: its for sec, val in (docs or {}).items() if (its := _norm_items(val))}
-    listed = {m for its in sects.values() for m in _walk_mods(its)}
     if pkg_dir and pkg_name:
+        listed = {name for kind,name in _doc_refs(sects.items()) if kind=='mod'}
         guidance, mods = pkg_mods(pkg_dir, pkg_name, mod_urls=mod_urls)
         if guidance and guidance not in listed:
             sects = ({**sects, 'Docs': [('mod', guidance), *sects['Docs']]} if 'Docs' in sects
                 else {'Docs': [('mod', guidance)], **sects})
-            listed.add(guidance)
         if rem := [m for m in mods if m not in listed]: sects['API'] = [*sects.get('API', []), *(('mod', m) for m in rem)]
     return list(sects.items())
 
@@ -490,13 +489,15 @@ def _pkg_doc_url(mod):
     return ''
 
 def _fmt_sect(sec, its, mod_fn, lvl=2, sep='\n\n'):
-    def _ln(it):
-        if it[0]=='mod': return mod_fn(it[1])
-        return f'- [{it[1]}]({it[2]}): {it[3]}' if it[3] else f'- [{it[1]}]({it[2]})'
-    descs = [it[1] for it in its if it[0]=='desc']
-    bullets = [_ln(it) for it in its if it[0] in ('mod', 'link')]
-    subs = [_fmt_sect(it[1], it[2], mod_fn, lvl + 1, sep) for it in its if it[0]=='sub']
-    return sep.join(filter(None, [f'{"#"*min(6, lvl)} {sec}', *descs, '\n'.join(bullets), *subs]))
+    parts, bullets, subs = [f'{"#"*min(6, lvl)} {sec}'], [], []
+    for it in its:
+        match it:
+            case 'desc', text: parts.append(text)
+            case 'mod', name: bullets.append(mod_fn(name))
+            case 'link', title, url, desc: bullets.append(f'- [{title}]({url})' + (f': {desc}' if desc else ''))
+            case 'sub', name, children: subs.append(_fmt_sect(name, children, mod_fn, lvl+1, sep))
+    if bullets: parts.append('\n'.join(bullets))
+    return sep.join(parts + subs)
 
 def _catalog(mod):
     raw = inspect.getattr_static(mod, '__docs__', None)
@@ -516,11 +517,13 @@ def _fmt_docs(mod):
     def _mod_ln(nm):
         d = _first_para(_mod_docstr(nm) or (inspect.cleandoc(sys.modules[nm].__doc__ or '') if nm in sys.modules else ''))
         return f'- `doc({nm})`: {d}' if d else f'- `doc({nm})`'
-    def _has_links(its): return any(it[0]=='link' or (it[0]=='sub' and _has_links(it[2])) for it in its)
-    mods = {m for _, its in docs for m in _walk_mods(its)}
+    refs = list(_doc_refs(docs))
+    mods = {name for kind,name in refs if kind=='mod'}
     body = [_fmt_sect(sec, its, _mod_ln, lvl=3, sep='\n') for sec, its in docs]
-    base_raw = inspect.getattr_static(mod, '__base_url__', '').strip()
-    base = (base_raw.rstrip('/') + '/' if base_raw else _pkg_doc_url(mod)) if any(_has_links(its) for _, its in docs) else ''
+    base = ''
+    if any(kind=='link' for kind,_ in refs):
+        base = inspect.getattr_static(mod, '__base_url__', '').strip().rstrip('/')
+        base = base + '/' if base else _pkg_doc_url(mod)
     return [f'\n## docs (base: {base}):' if base else '\n## docs:', *body], mods
 
 # %% #8513d667
@@ -558,7 +561,7 @@ def _fmt_sym(name, obj, groups=None, refs=None):
     if callable(obj):
         pre = 'async def' if is_async_callable(obj) else 'def'
         if _elided(obj, rest): comment = f'{comment}…' if comment else ': …  # …'
-        sig = (groups and _grouped_sig(obj, name, groups, refs)) or fmt_sig(obj)
+        sig = _grouped_sig(obj, name, groups, refs) if groups else fmt_sig(obj)
         return 'func', f'- {pre} {name}{sig}{comment}'
 
 def _fmt_mod_items(items, groups=None, refs=None):
@@ -612,22 +615,19 @@ def _doc_module(mod, all):
 # %% #155cdb61
 def _grouped_sig(f, name, groups, refs):
     "Signature of `f` with each fully-matched param group collapsed to `**group`, recording each group's first match in `refs`"
-    try: ps = list(signature_ex(f).parameters.values())
-    except (ValueError, TypeError): return None
-    done = []
+    try: sig = signature_ex(f)
+    except (ValueError, TypeError): return '(...)'
+    ps = dict(sig.parameters)
     for g,names in groups.items():
-        gp = {p.name: p for p in ps if p.name in names}
-        if len(gp) < len(names): continue
-        gname,_,ref = refs.setdefault(g, (name, f, [gp[n] for n in names]))
-        if any(gp[n].annotation != r.annotation or gp[n].default != r.default for n,r in zip(names, ref)):
+        if not set(names).issubset(ps) or g in ps: continue
+        group = [ps[n] for n in names]
+        gname,_,ref = refs.setdefault(g, (name, f, group))
+        if any(p.annotation != r.annotation or p.default != r.default for p,r in zip(group, ref)):
             warnings.warn(f"`{name}` group `{g}` params differ from `{gname}`; rendering inline")
             continue
-        ps = [p for p in ps if p.name not in names]
-        done.append(g)
-    if not done: return None
-    ps += [inspect.Parameter(g, inspect.Parameter.VAR_KEYWORD) for g in done]
-    try: return fmt_sig(f, ps)
-    except ValueError: return None
+        for n in names: del ps[n]
+        ps[g] = inspect.Parameter(g, inspect.Parameter.VAR_KEYWORD)
+    return fmt_sig(sig, ps.values())
 
 def _fmt_group(g, name, f, ps):
     "`## shared params:` lines for group `g`: its params with docments, from first matching function `name`"
@@ -657,21 +657,19 @@ def _doc_instance(sym, all):
 
 # %% #c22af8b2
 @allow
-def docfind(o:str|object, q:str, n:int=2, _pre:str=''):
-    "Search `doc()` recursively through `xdir(o)`, looking at submodules, classes, and functions, to depth `n`"
+def docfind(o:str|object, q:str, n:int=2):
+    "Search rendered documentation for the regex `q` down to depth `n`, without reading property values"
     pat = re.compile(q, re.IGNORECASE)
-    res = []
-    if isinstance(o, str): o = resolve(o)
-    try: d = doc(o) or ''
-    except: d = ''
-    if pat.search(d): res.append(_pre + ' // ' + d.split('\n')[0])
-    if n > 0:
-        for k in xdir(o):
-            try: child = getattr(o, k)
-            except: continue
-            nm = f'{_pre}.{k}' if _pre else k
-            res += docfind(child, q, n-1, nm)
-    return res
+    def search(sym, depth, path):
+        try: text = _doc1(sym, False)
+        except Exception: text = ''
+        if pat.search(text): yield path + ' // ' + text.partition('\n')[0]
+        if depth<=0: return
+        for name in _xnames(sym):
+            try: child = _member(sym, name)
+            except Exception: continue
+            if not isinstance(child, str): yield from search(child, depth-1, f'{path}.{name}' if path else name)
+    return list(search(resolve(o), n, ''))
 
 # %% #f455af35
 def _src_target(obj):
