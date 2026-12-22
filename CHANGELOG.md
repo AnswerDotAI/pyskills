@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.51
+
+### Bug Fixes
+
+- Search property documentation without running getters ([#84](https://github.com/AnswerDotAI/pyskills/pull/84)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.50
 
 ### Bug Fixes
