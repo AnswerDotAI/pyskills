@@ -56,7 +56,6 @@ __all__ = ['find_spec_noimport', 'ep_desc', 'Pyskills', 'list_pyskills', 'allow'
 # %% #38e384dc
 from fastcore.utils import *
 from fastcore.docments import MarkdownRenderer,can_render,docments,docstring,ann_parts,DocmentText,split_first_para
-from fastcore.nbio import mk_cell
 from fastcore.pyparse import parse_py_file
 from fastcore.xdg import *
 from importlib.metadata import entry_points, metadata, packages_distributions
@@ -259,8 +258,10 @@ class _Module:
         if names is None: names = [n for n in dir(self.mod) if not n.startswith('_') and _is_own(self.mod, n)]
         return list(dict.fromkeys([*names, *self.subs]))
 
+    def member(self, name): return self.subs[name] if name in self.subs else getattr(self.mod, name, None)
+
     def items(self, names):
-        def symbol(n): return 'sym', n, self.subs[n] if n in self.subs else getattr(self.mod, n, None)
+        def symbol(n): return 'sym', n, self.member(n)
         remaining = dict.fromkeys(names)
         for i,node in enumerate(self.body):
             if _is_str_expr(node):
@@ -334,9 +335,9 @@ def _elision(sym, hidden, served):
     return f"\n## elided: {len(hidden)} {kind}. `xdir({ref}, q)` finds them by name, `docfind({ref}, q)` searches their docs, and `doc({ref}, all=True)` lists them."
 
 # %% #15e66852
-def _doc1(sym, all):
-    if isinstance(sym, types.ModuleType): return _doc_module(sym, all)
+def _doc1(sym, all, view=None):
     try:
+        if isinstance(sym, types.ModuleType): return _doc_module(view or _Module(sym), all)
         if isinstance(sym, type): return _doc_class(sym)
         if render := getattr(type(sym), '__pyskill_doc__', None): return render(sym)
         if _dynamic(sym) or isinstance(sym, types.SimpleNamespace): return _doc_instance(sym, all)
@@ -528,7 +529,11 @@ def _fmt_docs(mod):
 
 # %% #8513d667
 def _is_str_expr(node): return isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)
-def _is_hidden(x) -> bool: return (mk_cell(x) if isinstance(x, str) else x).directive('hide') in ('', 'true', 'True')
+def _is_hidden(x) -> bool:
+    if isinstance(x, str):
+        from fastcore.nbio import mk_cell
+        x = mk_cell(x)
+    return x.directive('hide') in ('', 'true', 'True')
 
 def _stmt_names(node):
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)): return [node.name]
@@ -588,7 +593,8 @@ def _fmt_mod_items(items, groups=None, refs=None):
     return body,subs
 
 # %% #c10c4f82
-def _doc_module(mod, all):
+def _doc_module(view, all):
+    mod = view.mod
     parts = [f'# module {mod.__name__}:\n']
     if mod.__doc__: parts.append(f'"""{inspect.cleandoc(mod.__doc__)}\n"""')
     if hasattr(mod, '__path__') and not mod.__name__.endswith('.skill'):
@@ -596,7 +602,6 @@ def _doc_module(mod, all):
             if find_spec_noimport(f'{mod.__name__}.skill'): parts.append(f"\nLLM docs: `doc('{mod.__name__}.skill')`")
         except Exception: pass
     groups,refs = inspect.getattr_static(mod, '__pyskill_params__', {}),{}
-    view = _Module(mod)
     names = view.names()
     hidden,served = _hidden(mod, names, all)
     visible = [n for n in names if n not in hidden]
@@ -645,12 +650,11 @@ def _doc_instance(sym, all):
     names = _xnames(sym)
     hidden,served = _hidden(sym, names, all)
     for name,obj in _xdir(sym, [n for n in names if n not in hidden]):
-        if isinstance(obj, property): parts.append(_fmt_method(name, obj.fget, '@property\n    ').strip())
-        elif callable(obj) and not _dynamic(obj): parts.append(_fmt_method(name, obj).strip())
+        dynamic = _dynamic(obj)
+        if not dynamic and (line := _class_member(type(sym), name, obj)): parts.append(line.strip())
         else:
-            p1 = split_first_para(docstring(type(obj)))[0].strip() if _dynamic(obj) else ''
-            comment = f'  # {p1}' if p1 else ''
-            parts.append(f'- {name}: {type(obj).__name__}{comment}')
+            p1 = _first_para(docstring(type(obj))) if dynamic else ''
+            parts.append(f'- {name}: {type(obj).__name__}' + (f'  # {p1}' if p1 else ''))
     if hidden: parts.append(_elision(sym, hidden, served))
     parts.append('\nOverview only. Read `doc(obj.member)` for entries marked …; inspect properties on the class without evaluating them.')
     return PrettyString('\n'.join(parts))
@@ -661,14 +665,14 @@ def docfind(o:str|object, q:str, n:int=2):
     "Search rendered documentation for the regex `q` down to depth `n`, without reading property values"
     pat = re.compile(q, re.IGNORECASE)
     def search(sym, depth, path):
-        try: text = _doc1(sym, False)
-        except Exception: text = ''
+        view = _Module(sym) if isinstance(sym, types.ModuleType) else None
+        text = _doc1(sym, False, view)
         if pat.search(text): yield path + ' // ' + text.partition('\n')[0]
         if depth<=0: return
-        for name in _xnames(sym):
-            try: child = _member(sym, name)
+        for name in view.names() if view else _xnames(sym):
+            try: child = view.member(name) if view else _member(sym, name)
             except Exception: continue
-            if not isinstance(child, str): yield from search(child, depth-1, f'{path}.{name}' if path else name)
+            if child is not None and not isinstance(child, str): yield from search(child, depth-1, f'{path}.{name}' if path else name)
     return list(search(resolve(o), n, ''))
 
 # %% #f455af35
@@ -805,16 +809,16 @@ class _LocalSkills(DistributionFinder):
         self.root = root
         self.roots = _local_roots(folder, root)
 
-    def sources(self):
+    def sources(self, only=None):
         res = {}
         for root in self.roots:
-            for p in sorted(root.glob('*')):
-                name = p.stem if p.suffix=='.py' else p.name
+            paths = sorted(root.glob('*')) if only is None else (root/only, root/f'{only}.py')
+            for p in paths:
+                name,src = (p.stem,p) if p.suffix=='.py' else (p.name,p/'__init__.py')
+                if name in res or not name.isidentifier() or name.startswith('_'): continue
                 try:
-                    src = p if p.is_file() and p.suffix=='.py' else p/'__init__.py'
-                    ok = name.isidentifier() and not name.startswith('_') and src.is_file() and os.access(src, os.R_OK)
+                    if src.is_file() and os.access(src, os.R_OK): res[name] = src
                 except PermissionError: continue
-                if ok: res.setdefault(name, src)
         return res
 
     def check_names(self):
@@ -824,9 +828,8 @@ class _LocalSkills(DistributionFinder):
                 raise ValueError(f'Local skill {name!r} conflicts with an existing import at {spec.origin!r}')
 
     def find_spec(self, fullname, path=None, target=None):
-        if path is None and (src := self.sources().get(fullname)):
-            locs = [str(src.parent)] if src.name=='__init__.py' else None
-            return importlib.util.spec_from_file_location(fullname, src, submodule_search_locations=locs)
+        if path is None and fullname.isidentifier() and (src := self.sources(fullname).get(fullname)):
+            return importlib.util.spec_from_file_location(fullname, src)
 
     def find_distributions(self, context=DistributionFinder.Context()):
         if context.name and re.sub(r'[-_.]+', '-', context.name).lower()!='pyskills-local': return
