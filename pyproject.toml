@@ -15,7 +15,7 @@ classifiers = [
     "Programming Language :: Python :: 3 :: Only",
 ]
 dependencies = ['fastaudit>=0.2.10', 'fastcore>=2.3.8']
-version = "0.0.51"
+version = "0.0.52"
 
 [project.optional-dependencies]
 dev = ['httpx']
