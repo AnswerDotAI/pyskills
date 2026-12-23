@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.54
+
+### New Features
+
+- Document cached properties and expose parsed package sources ([#87](https://github.com/AnswerDotAI/pyskills/pull/87)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.53
 
 ### New Features
