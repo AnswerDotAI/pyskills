@@ -49,13 +49,14 @@ Docs: https://AnswerDotAI.github.io/pyskills/core.md"""
 # %% auto #0
 __all__ = ['find_spec_noimport', 'ep_desc', 'Pyskills', 'list_pyskills', 'allow', 'chk_dest', 'AllowPolicy', 'PosAllowPolicy',
            'PathWritePolicy', 'OpenWritePolicy', 'SymbolNotFound', 'resolve', 'xdir', 'doc', 'fmt_sig',
-           'has_public_api', 'pkg_mods', 'norm_docs', 'mod_items', 'docfind', 'info_md', 'pyskills_dir',
+           'has_public_api', 'pkg_mods', 'norm_docs', 'render_docs', 'mod_items', 'docfind', 'info_md', 'pyskills_dir',
            'ensure_pyskills_dir', 'clear_mod', 'enable_pyskill', 'register_pyskill', 'disable_pyskill',
            'delete_pyskill', 'enable_local_skills', 'load_ipython_extension', '__pytools__']
 
 # %% #38e384dc
 from fastcore.utils import *
 from fastcore.docments import MarkdownRenderer,can_render,docments,docstring,ann_parts,DocmentText,split_first_para
+from fastcore.meta import delegates
 from fastcore.pyparse import parse_py_file
 from fastcore.xdg import *
 from importlib.metadata import entry_points, metadata, packages_distributions
@@ -500,6 +501,15 @@ def _fmt_sect(sec, its, mod_fn, lvl=2, sep='\n\n'):
     if bullets: parts.append('\n'.join(bullets))
     return sep.join(parts + subs)
 
+@delegates(_fmt_sect)
+def render_docs(
+    sections, # Sections from `norm_docs`
+    mod_fn, # Convert a module name to a Markdown bullet
+    **kwargs
+) -> list[str]:
+    "Render each section as Markdown. `lvl` sets the starting heading level and `sep` separates Markdown blocks."
+    return [_fmt_sect(sec, items, mod_fn, **kwargs) for sec,items in sections]
+
 def _catalog(mod):
     raw = inspect.getattr_static(mod, '__docs__', None)
     if mod.__name__.endswith('.skill'): pkg = mod.__name__.removesuffix('.skill')
@@ -520,7 +530,7 @@ def _fmt_docs(mod):
         return f'- `doc({nm})`: {d}' if d else f'- `doc({nm})`'
     refs = list(_doc_refs(docs))
     mods = {name for kind,name in refs if kind=='mod'}
-    body = [_fmt_sect(sec, its, _mod_ln, lvl=3, sep='\n') for sec, its in docs]
+    body = render_docs(docs, _mod_ln, lvl=3, sep='\n')
     base = ''
     if any(kind=='link' for kind,_ in refs):
         base = inspect.getattr_static(mod, '__base_url__', '').strip().rstrip('/')
