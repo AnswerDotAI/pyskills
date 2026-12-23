@@ -53,7 +53,7 @@ my_skill = "mypkg.skill"    # key: any name
 - layout: `# <pkg>`, `> <first para>`, `Base URL: <url>/`, body verbatim, `## <section>` (optional summary, `### <sub-section>`); plumbing: `doc(fastship.llms)`
 - URLs: `mod_urls` and doc links relative to `base_url` (`llms_txt`, `exhash.open_doc` resolve via `Base URL:`); external `https://...` stays absolute
 - companions (`llms-*.txt`): modules without `mod_urls` whose docstring has body text (`guidance.py` → `llms-guidance.txt`, `createskill.py` → `llms-createskill.txt`), AST-read, zero imports; served verbatim by `fastship`
-- commands: `ship-docs` → `_docs/llms*.txt` (authored `ship/llms.txt` copied verbatim); `ship-export` → `pkg/_modidx.py` `docs` (`sync_pkg_docs`); `ship-llms [path] [--out ...] [--base-url ...]` prints or writes standalone (`project_llms`, `pkg_llms`)
+- commands: `ship-docs` → `_docs/llms*.txt` (authored `ship/llms.txt` copied verbatim); `ship-export` → `pkg/_modidx.py` `docs`; `ship-llms [path] [--out ...] [--base-url ...]` prints or writes standalone (`project_llms`, `pkg_llms`)
 
 ## What goes where
 
