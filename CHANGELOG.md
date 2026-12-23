@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.53
+
+### New Features
+
+- Render documentation catalogs as Markdown with render_docs ([#86](https://github.com/AnswerDotAI/pyskills/pull/86)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.52
 
 ### Bug Fixes
