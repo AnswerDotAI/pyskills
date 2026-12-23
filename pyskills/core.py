@@ -49,8 +49,8 @@ Docs: https://AnswerDotAI.github.io/pyskills/core.md"""
 # %% auto #0
 __all__ = ['find_spec_noimport', 'ep_desc', 'Pyskills', 'list_pyskills', 'allow', 'chk_dest', 'AllowPolicy', 'PosAllowPolicy',
            'PathWritePolicy', 'OpenWritePolicy', 'SymbolNotFound', 'resolve', 'xdir', 'doc', 'fmt_sig',
-           'has_public_api', 'pkg_mods', 'norm_docs', 'render_docs', 'mod_items', 'docfind', 'info_md', 'pyskills_dir',
-           'ensure_pyskills_dir', 'clear_mod', 'enable_pyskill', 'register_pyskill', 'disable_pyskill',
+           'has_public_api', 'pkg_sources', 'pkg_mods', 'norm_docs', 'render_docs', 'mod_items', 'docfind', 'info_md',
+           'pyskills_dir', 'ensure_pyskills_dir', 'clear_mod', 'enable_pyskill', 'register_pyskill', 'disable_pyskill',
            'delete_pyskill', 'enable_local_skills', 'load_ipython_extension', '__pytools__']
 
 # %% #38e384dc
@@ -239,11 +239,17 @@ def resolve(
     return obj
 
 # %% #67114fc7
-class _Module:
-    "Use one syntax tree for imported siblings and declaration order."
-    def __init__(self, mod, src=None):
-        self.mod,self.subs,self.body = mod,{},[]
-        try: tree = ast.parse(inspect.getsource(mod) if src is None else src)
+class _View:
+    "Names and lazily resolved members for one overview or search."
+    def __init__(self, sym, src=None):
+        self.sym,self.members = sym,{}
+        self.namespace = sym if isinstance(sym, (types.ModuleType, type, types.SimpleNamespace)) or _dynamic(sym) else type(sym)
+        if isinstance(sym, types.ModuleType):
+            self.body,self.subs = [],{}
+            self._read_module(sym, src)
+
+    def _read_module(self, mod, src):
+        try: tree = src if isinstance(src, ast.Module) else ast.parse(inspect.getsource(mod) if src is None else src)
         except (OSError, TypeError, SyntaxError): return
         self.body = tree.body
         pkg = mod.__name__.rpartition('.')[0]
@@ -254,12 +260,21 @@ class _Module:
                 if not alias.name.startswith(pkg+'.') or alias.name==mod.__name__: continue
                 if m := sys.modules.get(alias.name): self.subs[alias.asname or alias.name] = m
 
+    @functools.cached_property
     def names(self):
-        names = getattr(self.mod, '__all__', None)
-        if names is None: names = [n for n in dir(self.mod) if not n.startswith('_') and _is_own(self.mod, n)]
+        mod = self.namespace
+        if not isinstance(mod, types.ModuleType): return _xnames(mod)
+        names = getattr(mod, '__all__', None)
+        if names is None: names = [n for n in dir(mod) if not n.startswith('_') and _is_own(mod, self.member(n))]
         return list(dict.fromkeys([*names, *self.subs]))
 
-    def member(self, name): return self.subs[name] if name in self.subs else getattr(self.mod, name, None)
+    def member(self, name):
+        if name not in self.members:
+            sym = self.sym
+            if isinstance(sym, types.ModuleType): obj = self.subs[name] if name in self.subs else getattr(sym, name, None)
+            else: obj = _member(sym, name)
+            self.members[name] = obj
+        return self.members[name]
 
     def items(self, names):
         def symbol(n): return 'sym', n, self.member(n)
@@ -274,9 +289,8 @@ class _Module:
                     yield symbol(n)
         for n in remaining: yield symbol(n)
 
-def _is_own(sym, n):
-    "Whether name `n` in module `sym` is an owned symbol or sibling submodule"
-    m = getattr(sym, n, None)
+def _is_own(sym, m):
+    "Whether object `m` in module `sym` is an owned symbol or sibling submodule"
     if m is None: return False
     if getattr(m, '__module__', None) == sym.__name__: return True
     if not isinstance(m, types.ModuleType): return False
@@ -290,13 +304,11 @@ def _dynamic(sym):
     return any('__dir__' in c.__dict__ for c in type(sym).__mro__[:-1])
 
 def _xnames(sym):
-    if isinstance(sym, types.ModuleType): return _Module(sym).names()
     if isinstance(sym, type):
         names = [n for n in sorted(vars(sym)) if not n.startswith('_')]
         if getattr(sym, '__init__', object.__init__) is not object.__init__: names.insert(0, '__init__')
         return names
     if isinstance(sym, types.SimpleNamespace): return sorted(n for n in vars(sym) if not n.startswith('_'))
-    if not _dynamic(sym): return _xnames(type(sym))
     return sorted({n for n in dir(sym) if not n.startswith('_')})
 
 @allow
@@ -305,45 +317,45 @@ def xdir(
     q:str=None # Optional case-insensitive regex over names
 ):
     "Public names without evaluating instance properties; a plain instance lists its class's names, and a `SimpleNamespace` its own"
-    if isinstance(sym, str): sym = resolve(sym)
-    names = _xnames(sym)
+    names = _View(resolve(sym)).names
     return [n for n in names if re.search(q, n, re.I)] if q else names
 
 # %% #058d53d8
+def _getter(prop):
+    if isinstance(prop, property): return prop.fget or prop.fset
+    if isinstance(prop, functools.cached_property): return prop.func
+
 def _member(sym, name):
-    raw = inspect.getattr_static(sym, name, None)
-    if inspect.isdatadescriptor(raw): return raw
-    if isinstance(raw, functools.cached_property): return raw.func
+    # A materialised cached property would hide its descriptor on the instance.
+    raw = inspect.getattr_static(sym if isinstance(sym, type) else type(sym), name, None)
+    if inspect.isdatadescriptor(raw) or isinstance(raw, functools.cached_property): return raw
     return getattr(sym, name)
 
-def _xdir(sym, names=None):
-    "Public members, retaining data descriptors without evaluating them"
-    if names is None: names = _xnames(sym)
-    get = inspect.getattr_static if isinstance(sym, type) else _member
-    return [(n, get(sym, n)) for n in names]
-
 _missing = object()
-def _hidden(sym, names, all):
-    "Names `__pyskill_sigs__ = False` hides from `sym`'s overview, and whether they're served by `__getattr__`"
-    if all or inspect.getattr_static(sym, '__pyskill_sigs__', True) is not False: return set(), False
+def _visible(view, all):
+    "Overview names and an optional notice for names hidden by `__pyskill_sigs__`."
+    sym,names = view.sym,view.names
+    if all or inspect.getattr_static(sym, '__pyskill_sigs__', True) is not False: return names, ''
     raws = {n:inspect.getattr_static(sym, n, _missing) for n in names}
-    if served := {n for n,r in raws.items() if r is _missing}: return served, True
-    return {n for n,r in raws.items() if not isinstance(r, types.ModuleType)}, False
-
-def _elision(sym, hidden, served):
+    hidden = {n for n,r in raws.items() if r is _missing}
+    kind = 'dynamic names' if hidden else 'entries'
+    if not hidden: hidden = {n for n,r in raws.items() if not isinstance(r, types.ModuleType)}
+    if not hidden: return names, ''
     ref = f"'{sym.__name__}'" if isinstance(sym, types.ModuleType) else 'obj'
-    kind = 'dynamic names' if served else 'entries'
-    return f"\n## elided: {len(hidden)} {kind}. `xdir({ref}, q)` finds them by name, `docfind({ref}, q)` searches their docs, and `doc({ref}, all=True)` lists them."
+    notice = f"\n## elided: {len(hidden)} {kind}. `xdir({ref}, q)` finds them by name, `docfind({ref}, q)` searches their docs, and `doc({ref}, all=True)` lists them."
+    return [n for n in names if n not in hidden], notice
 
 # %% #15e66852
-def _doc1(sym, all, view=None):
+def _doc1(view, all):
+    sym = view.sym
     try:
-        if isinstance(sym, types.ModuleType): return _doc_module(view or _Module(sym), all)
-        if isinstance(sym, type): return _doc_class(sym)
+        if isinstance(sym, types.ModuleType): return _doc_module(view, all)
+        if isinstance(sym, type): return _doc_class(view)
+        if getter := _getter(sym): return str(MarkdownRenderer(getter))
         if render := getattr(type(sym), '__pyskill_doc__', None): return render(sym)
-        if _dynamic(sym) or isinstance(sym, types.SimpleNamespace): return _doc_instance(sym, all)
+        if view.namespace is sym: return _doc_instance(view, all)
         if callable(sym) or inspect.isdatadescriptor(sym): return str(MarkdownRenderer(sym))
-        return _doc_class(type(sym))
+        return _doc_class(view)
     except Exception as e: return f'{docstring(sym)}\n(doc render failed: {type(e).__name__}: {e})'.strip()
 
 @allow
@@ -353,7 +365,7 @@ def doc(
     all:bool=False    # Show symbol listings elided by `__pyskill_sigs__=False`?
 )->str: # A `FullString`: IPython renders a bare final call; assign it to skip rendering
     "API documentation for a module, class, callable or instance"
-    return FullString('\n\n'.join(_doc1(resolve(s), all) for s in (sym, *syms)))
+    return FullString('\n\n'.join(_doc1(_View(resolve(s)), all) for s in (sym, *syms)))
 
 # %% #90aae7aa
 class _N:
@@ -386,17 +398,20 @@ def _elided(obj, rest):
     try: return any(v is not None for v in docments(obj).values())
     except Exception: return False
 
+def _fmt_callable(name, f, sig, method=False):
+    summary, rest = split_first_para(docstring(f))
+    pre = 'async def' if is_async_callable(f) else 'def'
+    line = f'{pre} {name}{sig}'
+    if method or summary: line += ': ...'
+    if summary and name != '__init__': line += f'  # {summary}'
+    if _elided(f, rest): line += '…' if method or summary else ': …  # …'
+    return line
+
 def _fmt_method(name, method, prefix=''):
-    sig = fmt_sig(method)
-    p1, rest = split_first_para(docstring(method))
-    pre = 'async def' if is_async_callable(method) else 'def'
-    res = f'    {prefix}{pre} {name}{sig}: ...'
-    if p1.strip() and name != '__init__': res += f'  # {p1.strip()}'
-    if _elided(method, rest): res += '…'
-    return res
+    return '    ' + prefix + _fmt_callable(name, method, fmt_sig(method), method=True)
 
 def _class_member(cls, name, raw):
-    if isinstance(raw, property): return _fmt_method(name, raw.fget, '@property\n    ')
+    if getter := _getter(raw): return _fmt_method(name, getter, '@property\n    ')
     if inspect.isgetsetdescriptor(raw) or inspect.ismemberdescriptor(raw):
         p1,rest = split_first_para(docstring(raw))
         comment = p1.strip() + ('…' if rest.strip() else '')
@@ -408,23 +423,46 @@ def _class_member(cls, name, raw):
         return textwrap.indent(str(DocmentText(cls, docstring=False) if generated else MarkdownRenderer(raw)), '    ')
     if callable(raw): return _fmt_method(name, raw)
 
-def _doc_class(sym):
-    bases = ','.join(b.__name__ for b in sym.__mro__[1:-1])
-    parts = [f'class {sym.__name__}({bases}):' if bases else f'class {sym.__name__}:']
+def _class_header(name, cls, short=False):
+    bases = [b.__name__ for b in cls.__mro__[1:-1]]
+    if short and len(bases)>3: bases = bases[:3] + ['…']
+    return f'class {name}' + (f"({','.join(bases)})" if bases else '')
+
+def _doc_class(view):
+    sym = view.namespace
+    parts = [_class_header(sym.__name__, sym) + ':']
     if d := inspect.getdoc(sym): parts.append('    """' + d.replace('\n', '\n    ') + '"""')
     if '__init__' not in vars(sym) and getattr(sym, '__text_signature__', None):
         parts.append(textwrap.indent(str(DocmentText(sym, docstring=False)), '    '))
-    parts += [s for name,raw in _xdir(sym) if (s := _class_member(sym, name, raw))]
-    if bases: parts.append('\nInherited members: ' + ', '.join(f'`doc({b.__name__})`' for b in sym.__bases__ if b is not object) + '.')
+    parts += [s for name in view.names if (s := _class_member(sym, name, inspect.getattr_static(sym, name)))]
+    parents = [f'`doc({b.__name__})`' for b in sym.__bases__ if b is not object]
+    if parents: parts.append('\nInherited members: ' + ', '.join(parents) + '.')
     parts.append('\nOverview only. Read `doc(Class.member)` for entries marked …; use an instance for dynamically bound members.')
     return PrettyString('\n'.join(parts))
 
 # %% #608d7a90
+def _public_source(path):
+    m = parse_py_file(path, safe=True)
+    if m and (any(d.is_public for d in m.defs) or m.literals.get('__all__')): return m
+
 def has_public_api(
     path:str|Path, # Python source file to inspect via AST
 )->bool:
     "True when `path` defines public functions or classes, or declares a non-empty literal `__all__`"
-    return bool((m := parse_py_file(path, safe=True)) and (any(d.is_public for d in m.defs) or m.literals.get('__all__')))
+    return _public_source(path) is not None
+
+def pkg_sources(pkg_dir, pkg_name):
+    "Yield (module name, source path, PyMod) for public modules, including the package itself. Extension modules have neither source path nor PyMod."
+    def walk(d, name):
+        init = d/'__init__.py'
+        if mod := _public_source(init): yield name, init, mod
+        for m in iter_modules([str(d)]):
+            if m.name.startswith('_'): continue
+            nm = f'{name}.{m.name}'
+            if m.ispkg: yield from walk(d/m.name, nm)
+            elif not (py := d/f'{m.name}.py').exists(): yield nm, None, None
+            elif mod := _public_source(py): yield nm, py, mod
+    yield from walk(Path(pkg_dir), pkg_name)
 
 # %% #5c3041b3
 def pkg_mods(
@@ -436,18 +474,9 @@ def pkg_mods(
     pkg_dir = Path(pkg_dir)
     guidance = f'{pkg_name}.guidance' if ((pkg_dir/'guidance.py').exists() or (pkg_dir/'guidance'/'__init__.py').exists()) else None
     skip = {pkg_name, f'{pkg_name}.skill', guidance}
-    if mod_urls: return guidance, [m for m in sorted(mod_urls) if m not in skip and not any(pt.startswith('_') for pt in m.split('.'))]
-    mods = []
-    def _walk(d, pre):
-        for m in iter_modules([str(d)]):
-            if m.name.startswith('_'): continue
-            nm = f'{pre}.{m.name}'
-            if m.ispkg:
-                if nm not in skip and has_public_api(d/m.name/'__init__.py'): mods.append(nm)
-                _walk(d/m.name, nm)
-            elif nm not in skip and (not (py := d/f'{m.name}.py').exists() or has_public_api(py)): mods.append(nm)
-    _walk(pkg_dir, pkg_name)
-    return guidance, sorted(mods)
+    if mod_urls: names = (m for m in mod_urls if not any(pt.startswith('_') for pt in m.split('.')))
+    else: names = (m for m,_,_ in pkg_sources(pkg_dir, pkg_name))
+    return guidance, sorted(m for m in names if m not in skip)
 
 # %% #848e5608
 def _norm_items(val) -> list:
@@ -555,76 +584,67 @@ def _stmt_names(node):
 # %% #96b8bdd1
 def mod_items(
     mod:types.ModuleType, # Imported Python module to inspect
-    names:list[str]=None, # Public member names to include (defaults to `_xnames(mod)`)
-    src:str=None, # Optional module source text (defaults to reading `mod.__file__`)
+    names:list[str]=None, # Public member names to include (defaults to `xdir(mod)`)
+    src:str|ast.Module=None, # Source text or parsed module (defaults to reading `mod.__file__`)
 )->list[tuple]: # `('md', text)` section blocks and `('sym', name, obj)` entries in source order
     "Return module top-level Markdown strings and public members in AST definition order"
-    view = _Module(mod, src)
-    return list(view.items(view.names() if names is None else names))
+    view = _View(mod, src)
+    return list(view.items(view.names if names is None else names))
 
 # %% #4ac6f5de
-def _fmt_sym(name, obj, groups=None, refs=None):
-    "Format one module member as `('sub'|'type'|'func', value)` for `_doc_module`, or `None` if skipped"
-    p1, rest = split_first_para(docstring(obj))
-    comment = f': ...  # {p1.strip()}' if p1.strip() else ''
-    if isinstance(obj, types.ModuleType): return 'sub', (obj.__name__, f'  {name}{comment}')
-    if isinstance(obj, type):
-        bases = [b.__name__ for b in obj.__mro__[1:-1]]
-        if len(bases) > 3: bases = bases[:3] + ['…']
-        base_str = f"({','.join(bases)})" if bases else ''
-        return 'type', f'- class {name}{base_str}{comment}'
-    if callable(obj):
-        pre = 'async def' if is_async_callable(obj) else 'def'
-        if _elided(obj, rest): comment = f'{comment}…' if comment else ': …  # …'
-        sig = _grouped_sig(obj, name, groups, refs) if groups else fmt_sig(obj)
-        return 'func', f'- {pre} {name}{sig}{comment}'
+def _summary(obj):
+    text = _first_para(docstring(obj))
+    return f': ...  # {text}' if text else ''
 
-def _fmt_mod_items(items, groups=None, refs=None):
-    "Format public entries in source order when the module supplies Markdown sections, otherwise by kind."
+def _fmt_mod_items(items, groups=None, listed=()):
+    "Keep source order under Markdown headings. Otherwise group types and functions."
     ordered = any(it[0]=='md' for it in items)
-    refs = {} if refs is None else refs
-    body,subs,types,funcs = [],[],[],[]
+    body,subs,classes,funcs,refs = [],[],[],[],{}
     gap = True
-    for kind,*item in items:
-        if kind=='md':
-            body.append('\n'+item[0])
-            gap = not item[0].splitlines()[-1].lstrip().startswith('#')
-        elif entry := _fmt_sym(*item, groups, refs):
-            kind,value = entry
-            if kind=='sub': subs.append(value)
-            elif ordered:
-                if gap: body.append('')
-                body.append(value)
-                gap = False
-            elif kind=='type': types.append(value)
-            else: funcs.append(value)
-    if types: body += ['\n## types:', *types]
+    for item in items:
+        match item:
+            case 'md', text:
+                body.append('\n'+text)
+                gap = not text.splitlines()[-1].lstrip().startswith('#')
+                continue
+            case 'sym', name, types.ModuleType() as mod:
+                if mod.__name__ not in listed: subs.append(f'  {name}{_summary(mod)}')
+                continue
+            case 'sym', name, type() as cls:
+                section,line = classes, _class_header(name, cls, short=True) + _summary(cls)
+            case 'sym', name, obj if callable(obj):
+                sig = _grouped_sig(obj, name, groups, refs) if groups else fmt_sig(obj)
+                section,line = funcs, _fmt_callable(name, obj, sig)
+            case _: continue
+        if ordered:
+            section = body
+            if gap: body.append('')
+            gap = False
+        section.append('- ' + line)
+    if classes: body += ['\n## types:', *classes]
     if funcs: body += ['\n## functions:', *funcs]
+    if refs:
+        body.append('\n## shared params:')
+        for g,r in refs.items(): body += _fmt_group(g, *r)
     return body,subs
 
 # %% #c10c4f82
 def _doc_module(view, all):
-    mod = view.mod
+    mod = view.sym
     parts = [f'# module {mod.__name__}:\n']
     if mod.__doc__: parts.append(f'"""{inspect.cleandoc(mod.__doc__)}\n"""')
     if hasattr(mod, '__path__') and not mod.__name__.endswith('.skill'):
         try:
             if find_spec_noimport(f'{mod.__name__}.skill'): parts.append(f"\nLLM docs: `doc('{mod.__name__}.skill')`")
         except Exception: pass
-    groups,refs = inspect.getattr_static(mod, '__pyskill_params__', {}),{}
-    names = view.names()
-    hidden,served = _hidden(mod, names, all)
-    visible = [n for n in names if n not in hidden]
-    body,subs = _fmt_mod_items(list(view.items(visible)) if visible else [], groups, refs)
-    parts += body
-    if refs:
-        parts.append('\n## shared params:')
-        for g,r in refs.items(): parts += _fmt_group(g, *r)
-    if hidden: parts.append(_elision(mod, hidden, served))
+    groups = inspect.getattr_static(mod, '__pyskill_params__', {})
+    names,notice = _visible(view, all)
     doc_lines,listed = _fmt_docs(mod)
+    body,subs = _fmt_mod_items(list(view.items(names)) if names else [], groups, () if all else listed)
+    parts += body
+    if notice: parts.append(notice)
     parts += doc_lines
-    if listed and not all: subs = [(m,s) for m,s in subs if m not in listed]
-    if sub_lines := [s for _,s in subs]: parts += ['\n## submodules:', *sub_lines]
+    if subs: parts += ['\n## submodules:', *subs]
     return PrettyString('\n'.join(parts))
 
 # %% #155cdb61
@@ -653,19 +673,20 @@ def _fmt_group(g, name, f, ps):
     return lines
 
 # %% #ccca39db
-def _doc_instance(sym, all):
+def _doc_instance(view, all):
+    sym = view.sym
     parts = [f'Instance of type {type(sym).__name__}:']
     if d := docstring(type(sym) if callable(sym) else sym): parts.append(d)
     if callable(sym): parts.append(_fmt_method('__call__', sym).strip())
-    names = _xnames(sym)
-    hidden,served = _hidden(sym, names, all)
-    for name,obj in _xdir(sym, [n for n in names if n not in hidden]):
+    names,notice = _visible(view, all)
+    for name in names:
+        obj = view.member(name)
         dynamic = _dynamic(obj)
         if not dynamic and (line := _class_member(type(sym), name, obj)): parts.append(line.strip())
         else:
             p1 = _first_para(docstring(type(obj))) if dynamic else ''
             parts.append(f'- {name}: {type(obj).__name__}' + (f'  # {p1}' if p1 else ''))
-    if hidden: parts.append(_elision(sym, hidden, served))
+    if notice: parts.append(notice)
     parts.append('\nOverview only. Read `doc(obj.member)` for entries marked …; inspect properties on the class without evaluating them.')
     return PrettyString('\n'.join(parts))
 
@@ -675,12 +696,12 @@ def docfind(o:str|object, q:str, n:int=2):
     "Search rendered documentation for the regex `q` down to depth `n`, without reading property values"
     pat = re.compile(q, re.IGNORECASE)
     def search(sym, depth, path):
-        view = _Module(sym) if isinstance(sym, types.ModuleType) else None
-        text = _doc1(sym, False, view)
+        view = _View(sym)
+        text = _doc1(view, False)
         if pat.search(text): yield path + ' // ' + text.partition('\n')[0]
         if depth<=0: return
-        for name in view.names() if view else _xnames(sym):
-            try: child = view.member(name) if view else _member(sym, name)
+        for name in view.names:
+            try: child = view.member(name)
             except Exception: continue
             if child is not None and not isinstance(child, str): yield from search(child, depth-1, f'{path}.{name}' if path else name)
     return list(search(resolve(o), n, ''))
@@ -689,7 +710,7 @@ def docfind(o:str|object, q:str, n:int=2):
 def _src_target(obj):
     "Object whose file and source best represent `obj`: wrappers, properties and partials unwrap; instances resolve to their type"
     if not hasattr(obj, '__signature__'): obj = getattr(obj, '__wrapped__', obj)
-    obj = getattr(obj, 'fget', None) or getattr(obj, 'fset', None) or obj
+    obj = _getter(obj) or obj
     if isinstance(obj, functools.partial): obj = obj.func
     if isinstance(obj, (type, types.ModuleType, types.FunctionType, types.MethodType, types.BuiltinFunctionType)): return obj
     return type(obj)
