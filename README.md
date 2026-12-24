@@ -49,11 +49,12 @@ aai_pyskills.write_prose: How to write narrative prose that reads as though a pe
 aai_pyskills.write_summary: How to write summaries that stand alone: read before summarizing a conversation, meeting, PR, paper, or repo change for a human reader.
 aidialog.dlgskill: Read, search, and edit notebook and dialog content through aidialog's `Dialog` and `Message` APIs (cell sources, stored outputs, prompt/reply pairs, structural ops).
 answerui.skill: Build and customise FastHTML and npm/Svelte interfaces with AnswerUI's shared CSS, native HTML, utilities and browser behavior.
-chkstyle.skill: Inspect, triage, and auto-fix Python and fastship notebook style with `chkstyle` (CLI and `Issues` API).
+chkstyle.skill: Inspect, triage, and auto-fix Python and fastship notebook style with `chkstyle` (CLI and Python API).
 clikernel.skill: Use `clikernel` MCP as the default persistent Python workspace for file/notebook reads and edits, exploration, library checks, data reshaping and debugging. Read before writing, running or debugging Python with `clikernel` connected.
+codefacts.skill: Find definitions, references and calls. Count source lines and Git edits. Measure Python and Rust functions, inspect design smells and rank review leads with FastForest.
 cordslite.skill: Minimal async Discord library: REST API (`DiscordClient`), WebSocket gateway (`GatewayClient`), command-routing `Bot`, and voice recording/playback.
 dialoghelper.solveitskill: Read, search, edit, and manage Solveit dialogs using dialoghelper.core, including dialog/message addressing, line-numbered inspection, targeted message edits, add/update/delete/copy/paste workflows, and safe editing patterns.
-exhash.skill: Read, navigate and precisely edit files and notebook cells using hash-verified addresses; transfer text between files/cells, read large files, and navigate Markdown, code, notebook and linked-document hierarchies.
+exhash.skill: Read, navigate and precisely edit files and notebook cells using hash-verified addresses; transfer text between files/cells, read large files, and navigate Markdown, code, notebook, directory and linked-document hierarchies.
 fastanki.skill: Anki flashcard tools for spaced repetition. Direct sqlite and AnkiWeb sync, with no Anki app needed.
 fastasyncpg.skill: Use fastasyncpg's API idiomatically. Always read before using the lib.
 fastcdp.skill: Work with Chrome through the DevTools Protocol: inspect pages, interact with controls, and diagnose browser applications.
@@ -61,7 +62,6 @@ fastcflare.skill: Cloudflare REST (`CloudflareApi`) and GraphQL Analytics (`CfGq
 fastcore.editskill: Text, file, cell, and notebook editing from `fastcore.tools` and `fastcore.nbio`, plus conventions shared across the fastai editing toolkit. Read before using editing tools in any package that shares them.
 fastcore.skill: Write idiomatic Python with `fastcore`: `L`, `@patch`, `store_attr`, `@delegates`, `call_parse` CLIs, async/sync bridging, and concise IO/testing helpers.
 fastdecisions.skill: Offload bulk filtering, triage, classification, rubric scoring, yes/no checks, and image bounding-box localization over text, JSON, conversations, or media to fast zero-output-token decision models (Jev, Gemini, OpenAI) instead of reading large inputs into your own context.
-fastgws.skill: Use fastgws to read and work with Google Workspace and Google APIs from Python, including Workspace user administration. Use it when the task needs access to Gmail, Calendar, Drive, Docs, Sheets, Places, or another Google API published through Google's discovery documents.
 fasthtml.skill: Write and review idiomatic FastHTML apps (HTMX 4, `<hx-partial>`-first server-rendered hypermedia on Starlette, Uvicorn, and fastcore `FT` FastTags).
 fastmux.skill: Work with tmux sessions, windows, and panes from Python, plus named background sessions keyed by sid. Use this when code needs to read what is on a terminal, send input to a TUI or other rich terminal app, build pane layouts, search text across terminals, or keep a terminal open that you and the user can both see. For plain line-oriented programs (REPLs, shells, ssh) use `ptymini.skill`'s bgterm sessions instead. They share this module's wait parameters (`wait_ms`, `until=`, `settle_ms`). tmux is for when the terminal itself matters.
 fastship.skill: Build, test, document, and ship Python (notebooks or `.py`), Rust/maturin, Rust crate, Zig, npm, and web/blog projects fast.
@@ -75,6 +75,8 @@ pyskills.skill: Python packages register tool modules as pyskills. `list_pyskill
 remold: Structural search and rewrite for Python source: declarative ast-grep pattern rules, LibCST matcher transforms for everything patterns can't express, and tree-based symbol queries. Use this to edit code by structure (rename calls, move methods, rewrite APIs) where regexes break and `ast` loses comments.
 rgapi.skill: Find files, search text, and search notebook cell sources from Python with ripgrep semantics and structured results. Use for fd-style discovery, regex searches, and notebook searches returning stable cell IDs rather than escaped JSON.
 solvelink.skill: Drive Chrome (`JsCDP`), duplex `/api/wsx` relay channels (`Channel`), and macOS AppleScript + `.sdef` dictionaries (`osa`, `word`, `xl`, `ppt`, `sd`, `sdfind`) from a Solveit kernel.
+solvemail.skill: Search and read Gmail, download attachments, organize mail with labels and prepare drafts.
+toolslm.skill: Read web pages as Markdown past Cloudflare (`read_url`), find site `llms.txt` or Markdown docs (`find_docs`), convert HTML to Markdown (`html2md`), fetch and navigate uncloned GitHub repos (`fetch_repo`), and pack XML prompts (`repo2ctx`, `toolslm.xml`).
 tracefunc.skill: See what a Python function did, line by line: how many times each line ran and what the variables held. Use when working out why code takes a branch, loops, recurses, or computes a wrong value, without changing that code or stepping through a debugger.
 ```
 
