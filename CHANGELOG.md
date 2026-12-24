@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.55
+
+### Bug Fixes
+
+- Handle deferred annotations when displaying documentation ([#88](https://github.com/AnswerDotAI/pyskills/pull/88)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.54
 
 ### New Features
