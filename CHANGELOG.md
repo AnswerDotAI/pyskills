@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.56
+
+### Bug Fixes
+
+- Render multiple shared parameter groups in API documentation ([#89](https://github.com/AnswerDotAI/pyskills/pull/89)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.55
 
 ### Bug Fixes
