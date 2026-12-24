@@ -386,8 +386,8 @@ def _ann(a): return _N(_fmt_ann(a)) if a is not inspect._empty else a
 
 # %% #3669a5e6
 def fmt_sig(f, ps=None):
-    try: s = f if isinstance(f, inspect.Signature) else signature_ex(f)
-    except (ValueError, TypeError): return '(...)'
+    s = f if isinstance(f, inspect.Signature) else display_signature(f)
+    if s is None: return '(...)'
     ps = [p.replace(annotation=_ann(p.annotation)) for p in (s.parameters.values() if ps is None else ps)]
     return str(s.replace(parameters=ps, return_annotation=_ann(s.return_annotation)))
 
@@ -395,7 +395,7 @@ def fmt_sig(f, ps=None):
 def _elided(obj, rest):
     "Does `doc(obj)` show more than its overview line: docments, or a docstring beyond its first paragraph?"
     if rest.strip(): return True
-    try: return any(v is not None for v in docments(obj).values())
+    try: return any(v is not None for v in docments(obj, display=True).values())
     except Exception: return False
 
 def _fmt_callable(name, f, sig, method=False):
@@ -650,8 +650,7 @@ def _doc_module(view, all):
 # %% #155cdb61
 def _grouped_sig(f, name, groups, refs):
     "Signature of `f` with each fully-matched param group collapsed to `**group`, recording each group's first match in `refs`"
-    try: sig = signature_ex(f)
-    except (ValueError, TypeError): return '(...)'
+    if not (sig := display_signature(f)): return '(...)'
     ps = dict(sig.parameters)
     for g,names in groups.items():
         if not set(names).issubset(ps) or g in ps: continue
@@ -666,7 +665,7 @@ def _grouped_sig(f, name, groups, refs):
 
 def _fmt_group(g, name, f, ps):
     "`## shared params:` lines for group `g`: its params with docments, from first matching function `name`"
-    try: dm = docments(f)
+    try: dm = docments(f, display=True)
     except Exception: dm = {}
     lines = [f'- **{g} (from `{name}`):']
     lines += [f"    {p.replace(annotation=_ann(p.annotation))}," + (f' # {c}' if (c := dm.get(p.name)) else '') for p in ps]
