@@ -385,11 +385,14 @@ def _fmt_ann(a):
 def _ann(a): return _N(_fmt_ann(a)) if a is not inspect._empty else a
 
 # %% #3669a5e6
-def fmt_sig(f, ps=None):
+def fmt_sig(f, ps=None, groups=()):
     s = f if isinstance(f, inspect.Signature) else display_signature(f)
     if s is None: return '(...)'
     ps = [p.replace(annotation=_ann(p.annotation)) for p in (s.parameters.values() if ps is None else ps)]
-    return str(s.replace(parameters=ps, return_annotation=_ann(s.return_annotation)))
+    args = str(s.replace(parameters=ps, return_annotation=inspect._empty))[1:-1]
+    args = ', '.join(filter(None, [args, *groups]))
+    ret = '' if s.return_annotation is inspect._empty else f' -> {_fmt_ann(s.return_annotation)}'
+    return f'({args}){ret}'
 
 # %% #b2b29e28
 def _elided(obj, rest):
@@ -651,7 +654,7 @@ def _doc_module(view, all):
 def _grouped_sig(f, name, groups, refs):
     "Signature of `f` with each fully-matched param group collapsed to `**group`, recording each group's first match in `refs`"
     if not (sig := display_signature(f)): return '(...)'
-    ps = dict(sig.parameters)
+    ps, labels = dict(sig.parameters), []
     for g,names in groups.items():
         if not set(names).issubset(ps) or g in ps: continue
         group = [ps[n] for n in names]
@@ -660,8 +663,8 @@ def _grouped_sig(f, name, groups, refs):
             warnings.warn(f"`{name}` group `{g}` params differ from `{gname}`; rendering inline")
             continue
         for n in names: del ps[n]
-        ps[g] = inspect.Parameter(g, inspect.Parameter.VAR_KEYWORD)
-    return fmt_sig(sig, ps.values())
+        labels.append(f'**{g}')
+    return fmt_sig(sig, ps.values(), labels)
 
 def _fmt_group(g, name, f, ps):
     "`## shared params:` lines for group `g`: its params with docments, from first matching function `name`"
@@ -714,13 +717,14 @@ def _src_target(obj):
     if isinstance(obj, (type, types.ModuleType, types.FunctionType, types.MethodType, types.BuiltinFunctionType)): return obj
     return type(obj)
 
-def _file_line(obj):
-    "`**File:**` line for `obj`, or `None` for builtins and other objects without a source file"
-    try: f = str(inspect.getfile(obj))
-    except TypeError: return None
-    try: ln = f"; line: {inspect.getsourcelines(obj)[1]}"
-    except (TypeError, OSError): ln = ''
-    return f"**File:** `{f}`{ln}"
+def _source(obj):
+    "Source lines and Markdown file location, either of which can be missing"
+    loc = None
+    try:
+        loc = f"**File:** `{inspect.getfile(obj)}`"
+        lines, n = inspect.getsourcelines(obj)
+    except (TypeError, OSError): return (), loc
+    return lines, f"{loc}; line: {n}"
 
 def info_md(
     obj:str|object, # Object to get info for, or its name
@@ -729,15 +733,13 @@ def info_md(
     "IPython's `?` (or `??` with `source=True`) for `obj`, as Markdown"
     obj = resolve(obj)
     tgt = _src_target(obj)
-    src = None
-    if source:
-        try: src = textwrap.dedent(inspect.getsource(tgt))
-        except (TypeError, OSError): pass
+    lines, loc = _source(tgt)
+    src = textwrap.dedent(''.join(lines)) if source else None
     out = [f"````python\n{src or DocmentText(obj)}\n````"]
     if not source and tgt is type(obj):
         s = str(obj).partition('\n')[0]
         out.append(f"**String form:** `{truncstr(s, 100)}`")
-    if f := _file_line(tgt): out.append(f)
+    if loc: out.append(loc)
     if not source: out.append(f"**Type:** {type(obj).__name__}")
     return PrettyString('\n\n'.join(out))
 
