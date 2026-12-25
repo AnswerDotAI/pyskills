@@ -57,7 +57,7 @@ __all__ = ['find_spec_noimport', 'ep_desc', 'Pyskills', 'list_pyskills', 'allow'
 from fastcore.utils import *
 from fastcore.docments import MarkdownRenderer,can_render,docments,docstring,ann_parts,DocmentText,split_first_para
 from fastcore.meta import delegates
-from fastcore.pyparse import parse_py_file
+from fastcore.pyparse import parse_py_file, assign_names, str_expr
 from fastcore.xdg import *
 from importlib.metadata import entry_points, metadata, packages_distributions
 from importlib.machinery import ModuleSpec
@@ -280,8 +280,8 @@ class _View:
         def symbol(n): return 'sym', n, self.member(n)
         remaining = dict.fromkeys(names)
         for i,node in enumerate(self.body):
-            if _is_str_expr(node):
-                if i and (txt := inspect.cleandoc(node.value.value).strip()) and not _is_hidden(txt): yield 'md', txt
+            if (text := str_expr(node)) is not None:
+                if i and (txt := inspect.cleandoc(text).strip()) and not _is_hidden(txt): yield 'md', txt
                 continue
             for n in _stmt_names(node):
                 if n in remaining:
@@ -570,7 +570,6 @@ def _fmt_docs(mod):
     return [f'\n## docs (base: {base}):' if base else '\n## docs:', *body], mods
 
 # %% #8513d667
-def _is_str_expr(node): return isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)
 def _is_hidden(x) -> bool:
     if isinstance(x, str):
         from fastcore.nbio import mk_cell
@@ -579,8 +578,8 @@ def _is_hidden(x) -> bool:
 
 def _stmt_names(node):
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)): return [node.name]
-    if isinstance(node, ast.Assign): return [t.id for t in node.targets if isinstance(t, ast.Name)]
-    if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name): return [node.target.id]
+    if isinstance(node, ast.Assign): return [n for t in node.targets for n in assign_names(t)]
+    if isinstance(node, ast.AnnAssign): return assign_names(node.target)
     if isinstance(node, ast.ImportFrom): return [a.asname or a.name for a in node.names if a.name != '*']
     return []
 
