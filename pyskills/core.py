@@ -820,11 +820,11 @@ from importlib.metadata import Distribution, DistributionFinder
 
 # %% #dd1a7b43
 class _LocalSkillDistribution(Distribution):
-    def __init__(self, finder): self.finder = finder
+    def __init__(self, folder, names): self.folder,self.names = folder,names
     def read_text(self, filename):
         if filename=='METADATA': return 'Name: pyskills-local\nVersion: 0\n'
-        if filename=='entry_points.txt': return '[pyskills]\n' + '\n'.join(f'{n} = {n}' for n in self.finder.sources())
-    def locate_file(self, path): return self.finder.folder/path
+        if filename=='entry_points.txt': return '[pyskills]\n' + '\n'.join(f'{n} = {n}' for n in self.names)
+    def locate_file(self, path): return self.folder/path
 
 def _local_roots(folder, root):
     stops = {Path(v).expanduser().resolve() for v in (os.environ.get('HOME'), root) if v}
@@ -853,11 +853,14 @@ class _LocalSkills(DistributionFinder):
                 except PermissionError: continue
         return res
 
-    def check_names(self):
-        for name,src in self.sources().items():
+    def checked_names(self):
+        importlib.invalidate_caches()
+        sources = self.sources()
+        for name,src in sources.items():
             spec = importlib.util.find_spec(name)
             if spec is not None and (not spec.origin or Path(spec.origin).resolve()!=src.resolve()):
                 raise ValueError(f'Local skill {name!r} conflicts with an existing import at {spec.origin!r}')
+        return sources.keys()
 
     def find_spec(self, fullname, path=None, target=None):
         if path is None and fullname.isidentifier() and (src := self.sources(fullname).get(fullname)):
@@ -865,9 +868,7 @@ class _LocalSkills(DistributionFinder):
 
     def find_distributions(self, context=DistributionFinder.Context()):
         if context.name and re.sub(r'[-_.]+', '-', context.name).lower()!='pyskills-local': return
-        importlib.invalidate_caches()
-        self.check_names()
-        yield _LocalSkillDistribution(self)
+        yield _LocalSkillDistribution(self.folder, self.checked_names())
 
 # %% #762f7eed
 def enable_local_skills(
@@ -887,9 +888,8 @@ def enable_local_skills(
             raise ValueError(f'Local skills already enabled for {finder.folder}')
         return finder
     finder = _LocalSkills(folder, root)
-    finder.check_names()
+    finder.checked_names()
     sys.meta_path.append(finder)
-    importlib.invalidate_caches()
     return finder
 
 # %% #d820e230
