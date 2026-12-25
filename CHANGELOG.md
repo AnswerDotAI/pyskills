@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.57
+
+### Bug Fixes
+
+- Document unpacked assignments under the correct heading ([#90](https://github.com/AnswerDotAI/pyskills/pull/90)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.56
 
 ### Bug Fixes
