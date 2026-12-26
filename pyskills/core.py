@@ -218,9 +218,7 @@ class OpenWritePolicy(AllowPolicy):
         if any(c in mode for c in 'wax+'): chk_dest(args[0] if args else kwargs.get('file'), data['ok_dests'])
 
 # %% #533a79ab
-class SymbolNotFound(Exception):
-    def __repr__(self): return f"SymbolNotFound({self.args[0]})"
-    __str__ = __repr__
+class SymbolNotFound(Exception): pass
 
 def resolve(
     sym_nm:str,  # Dotted symbol path, with optional [n] indexing, e.g. "module.attr.subattr[1]"
