@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.58
+
+### Bug Fixes
+
+- Show the exception name only once for failed symbol lookups ([#91](https://github.com/AnswerDotAI/pyskills/pull/91)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.57
 
 ### Bug Fixes
