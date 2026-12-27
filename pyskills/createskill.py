@@ -10,7 +10,7 @@ Human|`README.md`, `index.html`|`doc(pkg)`|`ship/index.ipynb` (fastship) or `pkg
 LLM|`llms.txt`|`doc(pkg.skill)`|plain `pkg/skill.py` (never notebook-generated)
 
 - human pitch, install, narrative: never in `skill.py` or `llms.txt`
-- `doc(pkg)`: `__init__.py` docs, API, module summaries (`_modidx.docs` or `pkg_mods`, `skill.py` optional); `LLM docs: doc('pkg.skill')` via `find_spec_noimport` if present    /no import-time `allow()` side effects
+- `doc(pkg)`: `__init__.py` docs, API, module summaries (`_modidx.docs` or `pkg_mods`, `skill.py` optional); `LLM docs: import pkg.skill; doc(pkg.skill)` via `find_spec_noimport` if present    /no import-time `allow()` side effects
 
 ## Module roles
 
