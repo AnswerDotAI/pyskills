@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.59
+
+### New Features
+
+- Use one dictionary format for documentation catalogs ([#92](https://github.com/AnswerDotAI/pyskills/pull/92)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.58
 
 ### Bug Fixes
