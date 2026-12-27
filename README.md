@@ -90,7 +90,7 @@ import pyskills.skill
 
 Use [`doc()`](https://AnswerDotAI.github.io/pyskills/core.html#doc) to read the documentation for modules, classes, functions and instances.
 
-For a **module**, [`doc`](https://AnswerDotAI.github.io/pyskills/core.html#doc) shows its docstring, public classes and functions with signatures and first docstring line, submodules, and any `__docs__` cross-references. Calling `doc(pkg)` on a package renders its docstring, module summaries (even without `skill.py`), and a `LLM docs: doc('pkg.skill')` pointer when `pkg/skill.py` exists without importing it, while `doc(pkg.skill)` renders the compact LLM guide and its module/doc cross-references:
+For a **module**, [`doc`](https://AnswerDotAI.github.io/pyskills/core.html#doc) shows its docstring, public classes and functions with signatures and first docstring line, submodules, and any `__docs__` cross-references. Calling `doc(pkg)` on a package renders its docstring, module summaries (even without `skill.py`), and a `LLM docs: import pkg.skill; doc(pkg.skill)` pointer when `pkg/skill.py` exists without importing it, while `doc(pkg.skill)` renders the compact LLM guide and its module/doc cross-references:
 
 ```python
 doc(pyskills.skill)

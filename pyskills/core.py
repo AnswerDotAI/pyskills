@@ -55,7 +55,7 @@ __all__ = ['find_spec_noimport', 'ep_desc', 'Pyskills', 'list_pyskills', 'allow'
 
 # %% #38e384dc
 from fastcore.utils import *
-from fastcore.docments import MarkdownRenderer,can_render,docments,docstring,ann_parts,DocmentText,split_first_para
+from fastcore.docments import MarkdownRenderer,can_render,docments,docstring,ann_parts,DocmentText,split_first_para,format_params,format_signature
 from fastcore.meta import delegates
 from fastcore.pyparse import parse_py_file, assign_names, str_expr
 from fastcore.xdg import *
@@ -366,12 +366,7 @@ def doc(
     return FullString('\n\n'.join(_doc1(_View(resolve(s)), all) for s in (sym, *syms)))
 
 # %% #90aae7aa
-class _N:
-    def __init__(self,s): self.s=s
-    def __repr__(self): return self.s
-
 def _fmt_ann(a):
-    if a is inspect._empty: return a
     a = ann_parts(a)[0]
     if isinstance(a, type): return a.__name__
     o,args = typing.get_origin(a),typing.get_args(a)
@@ -380,36 +375,30 @@ def _fmt_ann(a):
     on = getattr(o, '__name__', None) or str(o)
     return f"{on}[{', '.join(_fmt_ann(x) for x in args)}]"
 
-def _ann(a): return _N(_fmt_ann(a)) if a is not inspect._empty else a
-
 # %% #3669a5e6
 def fmt_sig(f, ps=None, groups=()):
     s = f if isinstance(f, inspect.Signature) else display_signature(f)
     if s is None: return '(...)'
-    ps = [p.replace(annotation=_ann(p.annotation)) for p in (s.parameters.values() if ps is None else ps)]
-    args = str(s.replace(parameters=ps, return_annotation=inspect._empty))[1:-1]
-    args = ', '.join(filter(None, [args, *groups]))
-    ret = '' if s.return_annotation is inspect._empty else f' -> {_fmt_ann(s.return_annotation)}'
-    return f'({args}){ret}'
+    return format_signature(s, fmt_ann=_fmt_ann, params=ps, extra=groups)[0]
 
 # %% #b2b29e28
-def _elided(obj, rest):
-    "Does `doc(obj)` show more than its overview line: docments, or a docstring beyond its first paragraph?"
-    if rest.strip(): return True
-    try: return any(v is not None for v in docments(obj, display=True).values())
-    except Exception: return False
-
-def _fmt_callable(name, f, sig, method=False):
+def _fmt_callable(name, f, groups=None, refs=None, method=False):
     summary, rest = split_first_para(docstring(f))
+    sig = display_signature(f)
+    dm = {}
+    if sig and (groups or not rest.strip()):
+        try: dm = docments(f, sig=sig)
+        except Exception: pass
+    text = _grouped_sig(sig, name, groups, refs, dm) if sig and groups else fmt_sig(sig)
     pre = 'async def' if is_async_callable(f) else 'def'
-    line = f'{pre} {name}{sig}'
+    line = f'{pre} {name}{text}'
     if method or summary: line += ': ...'
     if summary and name != '__init__': line += f'  # {summary}'
-    if _elided(f, rest): line += '…' if method or summary else ': …  # …'
+    if rest.strip() or any(v is not None for v in dm.values()): line += '…' if method or summary else ': …  # …'
     return line
 
 def _fmt_method(name, method, prefix=''):
-    return '    ' + prefix + _fmt_callable(name, method, fmt_sig(method), method=True)
+    return '    ' + prefix + _fmt_callable(name, method, method=True)
 
 def _class_member(cls, name, raw):
     if getter := _getter(raw): return _fmt_method(name, getter, '@property\n    ')
@@ -475,40 +464,46 @@ def pkg_mods(
     pkg_dir = Path(pkg_dir)
     guidance = f'{pkg_name}.guidance' if ((pkg_dir/'guidance.py').exists() or (pkg_dir/'guidance'/'__init__.py').exists()) else None
     skip = {pkg_name, f'{pkg_name}.skill', guidance}
-    if mod_urls: names = (m for m in mod_urls if not any(pt.startswith('_') for pt in m.split('.')))
+    if mod_urls is not None: names = (m for m in mod_urls if not any(pt.startswith('_') for pt in m.split('.')))
     else: names = (m for m,_,_ in pkg_sources(pkg_dir, pkg_name))
     return guidance, sorted(m for m in names if m not in skip)
 
 # %% #848e5608
-def _norm_items(val) -> list:
-    if isinstance(val, dict):
-        res = [('desc', val['desc'])] if val.get('desc') else []
-        res += _norm_items(val.get('items') or [])
-        return res + [('sub', k, _norm_items(v)) for k, v in val.items() if k not in ('desc', 'items')]
-    return [('mod', o) if isinstance(o, str) else ('link', o[0], o[1], o[2] if len(o)>2 else '') for o in (val or [])]
+def _sections(docs):
+    for name,val in docs.items():
+        if val and name not in ('desc', 'items'): yield name, val if isinstance(val, dict) else {'items': val}
 
-def _doc_refs(sections):
-    for _,items in sections:
-        for it in items:
-            if it[0]=='sub': yield from _doc_refs([it[1:]])
-            elif it[0] in ('mod','link'): yield it[0],it[1]
+def _doc_refs(docs):
+    for _,sec in _sections(docs):
+        yield from sec.get('items', ())
+        yield from _doc_refs(sec)
 
 def norm_docs(
-    docs:dict|None, # `{section: [mod_str | (title, href[, desc]), ...] | {desc?, items?, Sub: ...}}`
+    docs:dict|None, # {section: [module or link, ...] or {desc?, items?, Sub: ...}}
     pkg_dir:str|Path=None, # Package directory for auto-discovering `guidance` and `API` modules
     pkg_name:str=None, # Top-level package name
-    mod_urls:dict=None, # Optional `{module_name: rel_url}` of documented modules
-)->list: # `[(section, [('mod', name) | ('link', title, href, desc) | ('desc', text) | ('sub', name, items), ...]), ...]`
-    "Normalize `__docs__` and append auto-discovered `guidance` (`Docs`) and sibling modules (`API`)"
-    sects = {sec: its for sec, val in (docs or {}).items() if (its := _norm_items(val))}
-    if pkg_dir and pkg_name:
-        listed = {name for kind,name in _doc_refs(sects.items()) if kind=='mod'}
-        guidance, mods = pkg_mods(pkg_dir, pkg_name, mod_urls=mod_urls)
-        if guidance and guidance not in listed:
-            sects = ({**sects, 'Docs': [('mod', guidance), *sects['Docs']]} if 'Docs' in sects
-                else {'Docs': [('mod', guidance)], **sects})
-        if rem := [m for m in mods if m not in listed]: sects['API'] = [*sects.get('API', []), *(('mod', m) for m in rem)]
-    return list(sects.items())
+    mod_urls:dict=None, # Documented modules instead of a package scan; {} for guidance only
+    *, extra:dict=None, # Additional items by section
+    exclude=(), # Module names to omit from discovery
+)->dict:
+    "Complete a documentation catalog without changing its existing sections or importing the package."
+    result = dict(docs or {})
+    def add(name, items, first=False):
+        section = result.get(name, [])
+        old = section.get('items', []) if isinstance(section, dict) else section
+        items = [*items, *old] if first else [*old, *(o for o in items if o not in old)]
+        result[name] = dict(section, items=items) if isinstance(section, dict) else items
+    for name, items in (extra or {}).items(): add(name, [tuple(o) if isinstance(o, list) else o for o in L(items)])
+    if pkg_dir:
+        pkg_name = pkg_name or Path(pkg_dir).name
+        guidance, mods = pkg_mods(pkg_dir, pkg_name, mod_urls)
+        listed = {o for o in _doc_refs(result) if isinstance(o, str)}
+        def missing(m): return m not in listed and m.lower() not in exclude and m.rsplit('.',1)[-1].lower() not in exclude
+        if guidance and missing(guidance):
+            if 'Docs' not in result: result = {'Docs': [], **result}
+            add('Docs', [guidance], first=True)
+        if rem := [m for m in mods if missing(m)]: add('API', rem)
+    return result
 
 # %% #34ba5530
 def _pkg_doc_url(mod):
@@ -520,34 +515,34 @@ def _pkg_doc_url(mod):
             if u.lower().startswith('documentation,'): return u.partition(',')[2].strip().rstrip('/') + '/'
     return ''
 
-def _fmt_sect(sec, its, mod_fn, lvl=2, sep='\n\n'):
-    parts, bullets, subs = [f'{"#"*min(6, lvl)} {sec}'], [], []
-    for it in its:
-        match it:
-            case 'desc', text: parts.append(text)
-            case 'mod', name: bullets.append(mod_fn(name))
-            case 'link', title, url, desc: bullets.append(f'- [{title}]({url})' + (f': {desc}' if desc else ''))
-            case 'sub', name, children: subs.append(_fmt_sect(name, children, mod_fn, lvl+1, sep))
-    if bullets: parts.append('\n'.join(bullets))
-    return sep.join(parts + subs)
-
-@delegates(_fmt_sect)
 def render_docs(
-    sections, # Sections from `norm_docs`
+    sections:dict, # The published catalog or a dictionary from `norm_docs`
     mod_fn, # Convert a module name to a Markdown bullet
-    **kwargs
+    lvl=2, # Starting heading level
+    sep='\n\n' # Separator between Markdown blocks
 ) -> list[str]:
-    "Render each section as Markdown. `lvl` sets the starting heading level and `sep` separates Markdown blocks."
-    return [_fmt_sect(sec, items, mod_fn, **kwargs) for sec,items in sections]
+    "Render each section as Markdown."
+    def bullet(item):
+        if isinstance(item, str): return mod_fn(item)
+        title,url,*desc = item
+        return f'- [{title}]({url})' + (f': {desc[0]}' if desc and desc[0] else '')
+    res = []
+    for name,sec in _sections(sections):
+        parts = [f'{"#"*min(6, lvl)} {name}']
+        if desc := sec.get('desc'): parts.append(desc)
+        if items := sec.get('items'): parts.append('\n'.join(map(bullet, items)))
+        parts.extend(render_docs(sec, mod_fn, lvl+1, sep))
+        res.append(sep.join(parts))
+    return res
 
 def _catalog(mod):
     raw = inspect.getattr_static(mod, '__docs__', None)
     if mod.__name__.endswith('.skill'): pkg = mod.__name__.removesuffix('.skill')
     elif hasattr(mod, '__path__'): pkg = mod.__name__
-    else: return norm_docs(raw)
+    else: return raw
     try: docs = getattr(importlib.import_module(f'{pkg}._modidx'), 'docs', None)
     except Exception: docs = None
-    if docs is not None: return norm_docs(docs)
+    if docs is not None: return docs
     if f := getattr(mod, '__file__', None): folder = Path(f).parent
     else: folder = next(iter(getattr(mod, '__path__', ()) or ()), None)
     return norm_docs(raw, folder, pkg)
@@ -559,20 +554,18 @@ def _fmt_docs(mod):
         d = _first_para(_mod_docstr(nm) or (inspect.cleandoc(sys.modules[nm].__doc__ or '') if nm in sys.modules else ''))
         return f'- `doc({nm})`: {d}' if d else f'- `doc({nm})`'
     refs = list(_doc_refs(docs))
-    mods = {name for kind,name in refs if kind=='mod'}
+    mods = {o for o in refs if isinstance(o, str)}
     body = render_docs(docs, _mod_ln, lvl=3, sep='\n')
     base = ''
-    if any(kind=='link' for kind,_ in refs):
+    if any(not isinstance(o, str) for o in refs):
         base = inspect.getattr_static(mod, '__base_url__', '').strip().rstrip('/')
         base = base + '/' if base else _pkg_doc_url(mod)
     return [f'\n## docs (base: {base}):' if base else '\n## docs:', *body], mods
 
 # %% #8513d667
-def _is_hidden(x) -> bool:
-    if isinstance(x, str):
-        from fastcore.nbio import mk_cell
-        x = mk_cell(x)
-    return x.directive('hide') in ('', 'true', 'True')
+def _is_hidden(src) -> bool:
+    from fastcore.nbio import directives
+    return directives(src).get('hide') in ('', 'true', 'True')
 
 def _stmt_names(node):
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)): return [node.name]
@@ -613,8 +606,7 @@ def _fmt_mod_items(items, groups=None, listed=()):
             case 'sym', name, type() as cls:
                 section,line = classes, _class_header(name, cls, short=True) + _summary(cls)
             case 'sym', name, obj if callable(obj):
-                sig = _grouped_sig(obj, name, groups, refs) if groups else fmt_sig(obj)
-                section,line = funcs, _fmt_callable(name, obj, sig)
+                section,line = funcs, _fmt_callable(name, obj, groups, refs)
             case _: continue
         if ordered:
             section = body
@@ -635,7 +627,7 @@ def _doc_module(view, all):
     if mod.__doc__: parts.append(f'"""{inspect.cleandoc(mod.__doc__)}\n"""')
     if hasattr(mod, '__path__') and not mod.__name__.endswith('.skill'):
         try:
-            if find_spec_noimport(f'{mod.__name__}.skill'): parts.append(f"\nLLM docs: `doc('{mod.__name__}.skill')`")
+            if find_spec_noimport(f'{mod.__name__}.skill'): parts.append(f"\nLLM docs: `import {mod.__name__}.skill; doc({mod.__name__}.skill)`")
         except Exception: pass
     groups = inspect.getattr_static(mod, '__pyskill_params__', {})
     names,notice = _visible(view, all)
@@ -648,27 +640,25 @@ def _doc_module(view, all):
     return PrettyString('\n'.join(parts))
 
 # %% #155cdb61
-def _grouped_sig(f, name, groups, refs):
-    "Signature of `f` with each fully-matched param group collapsed to `**group`, recording each group's first match in `refs`"
-    if not (sig := display_signature(f)): return '(...)'
+def _grouped_sig(sig, name, groups, refs, dm):
+    "Signature of `name` with each fully-matched param group collapsed to `**group`, recording each group's first match in `refs`"
     ps, labels = dict(sig.parameters), []
     for g,names in groups.items():
         if not set(names).issubset(ps) or g in ps: continue
-        group = [ps[n] for n in names]
-        gname,_,ref = refs.setdefault(g, (name, f, group))
-        if any(p.annotation != r.annotation or p.default != r.default for p,r in zip(group, ref)):
+        group = {n:ps[n] for n in names}
+        gname,_,ref = refs.setdefault(g, (name, dm, group))
+        if any(p.annotation != r.annotation or p.default != r.default for p,r in zip(group.values(), ref.values())):
             warnings.warn(f"`{name}` group `{g}` params differ from `{gname}`; rendering inline")
             continue
         for n in names: del ps[n]
         labels.append(f'**{g}')
     return fmt_sig(sig, ps.values(), labels)
 
-def _fmt_group(g, name, f, ps):
+def _fmt_group(g, name, dm, ps):
     "`## shared params:` lines for group `g`: its params with docments, from first matching function `name`"
-    try: dm = docments(f, display=True)
-    except Exception: dm = {}
     lines = [f'- **{g} (from `{name}`):']
-    lines += [f"    {p.replace(annotation=_ann(p.annotation))}," + (f' # {c}' if (c := dm.get(p.name)) else '') for p in ps]
+    for label,p in format_params(ps, fmt_ann=_fmt_ann):
+        if p is not None: lines.append(f"    {label}," + (f' # {c}' if (c := dm.get(p.name)) else ''))
     return lines
 
 # %% #ccca39db
