@@ -9,7 +9,7 @@ r"""Python packages register tool modules as pyskills. `list_pyskills()` lists i
 
 ### Reading docs
 
-- MUST `doc()` each function, class, method, or magic in full before first use unless in full in context (reread when out of view, overviews too; restart alone: no reason; any module)
+- MUST `doc()` before use. NEVER repeat while full, current docs remain in context, including after compaction.
 - order: module → class/namespace → callables; batch `doc(a, b)`; generated/bound API: instance then op (`doc(page)`, `doc(page.goto)`)    /class lacks bound ops/defaults
 - property: `doc()` on class unevaluated; magic: its implementing function (named in skill docs); overview row ending `…`: notes omitted, else full doc (`...` in body = placeholder); `**name` (not `**kwargs`): shared params under `## shared params:`, pass as keywords
 - too big for `doc()`: `xdir`, then `doc()` match; signature/docstring/source: `info_md`, not `inspect.getsource`, `inspect.signature`, `?`, `??`
