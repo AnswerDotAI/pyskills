@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.60
+
+### New Features
+
+- Preserve authored module structure and document cached properties without evaluating them ([#93](https://github.com/AnswerDotAI/pyskills/pull/93)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.59
 
 ### New Features
