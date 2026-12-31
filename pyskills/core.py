@@ -57,7 +57,6 @@ __all__ = ['find_spec_noimport', 'ep_desc', 'Pyskills', 'list_pyskills', 'allow'
 from fastcore.utils import *
 from fastcore.docments import (MarkdownRenderer, can_render, docments, docstring, ann_parts, DocmentText, split_first_para,
     format_params, format_signature, property_func, doc_target)
-from fastcore.meta import delegates
 from fastcore.pyparse import PyMod, parse_py_file, assign_names, str_expr
 from fastcore.xdg import *
 from importlib.metadata import entry_points, metadata, packages_distributions
@@ -129,6 +128,10 @@ __pytools__ = collections.defaultdict(set)
 
 def _set_wrapped(o, name, f=None):
     try:
+        if f is None and isinstance(o, type):
+            for cls in o.__mro__:
+                if name in cls.__dict__ and callable(fn := cls.__dict__[name]) and (w := track_call(fn)) is not fn: setattr(cls, name, w)
+            return getattr(o, name, None)
         if f is None: f = getattr(o, name)
         if callable(f):
             f = track_call(f)
@@ -152,13 +155,13 @@ def allow(*c, allow_policy=None): # Callable that raises if call not allowed
         if allow_policy is None or v is ... or isinstance(v, tuple): return v
         return (v, allow_policy)
     def register(k, v):
-        if callable(k) and not isinstance(k, (type, types.ModuleType)):
-            return allow(k, allow_policy=v)
+        if callable(k) and not isinstance(k, (type, types.ModuleType)) and (callable(v) or v is None): return allow(k, allow_policy=v)
         vals = listify(v)
         __pytools__[k].update(_wrap(x) for x in vals)
+        target = k if isinstance(k, (type, types.ModuleType)) else type(k)
         for x in vals:
             name = x[0] if isinstance(x, tuple) else x
-            if isinstance(name, str): _set_wrapped(k, name)
+            if isinstance(name, str): _set_wrapped(target, name)
 
     def one(o):
         if hasattr(o, '__allow__'):
@@ -391,8 +394,7 @@ def _fmt_callable(name, f, groups=None, refs=None, method=False):
     if rest.strip() or any(v is not None for v in dm.values()): line += '…' if method or summary else ': …  # …'
     return line
 
-def _fmt_method(name, method, prefix=''):
-    return '    ' + prefix + _fmt_callable(name, method, method=True)
+def _fmt_method(name, method, prefix=''): return '    ' + prefix + _fmt_callable(name, method, method=True)
 
 def _class_member(cls, name, raw):
     if getter := property_func(raw): return _fmt_method(name, getter, '@property\n    ')
@@ -583,8 +585,7 @@ def _summary(obj):
 def _overview_blocks(rows):
     "Preserve authored Markdown and symbol order, or group the symbols by kind."
     if any(kind=='md' for kind,_ in rows):
-        for md,block in itertools.groupby(rows, lambda row: row[0]=='md'):
-            yield ('\n\n' if md else '\n').join(text for _,text in block)
+        for md,block in itertools.groupby(rows, lambda row: row[0]=='md'): yield ('\n\n' if md else '\n').join(text for _,text in block)
     else:
         sections = groupby(rows, 0, 1)
         for kind in ('types','functions'):
