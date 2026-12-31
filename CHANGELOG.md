@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.61
+
+### Bug Fixes
+
+- Fix `allow` recursion on callable instances and wrap inherited class methods ([#94](https://github.com/AnswerDotAI/pyskills/pull/94)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.60
 
 ### New Features
