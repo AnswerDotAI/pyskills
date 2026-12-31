@@ -55,18 +55,16 @@ __all__ = ['find_spec_noimport', 'ep_desc', 'Pyskills', 'list_pyskills', 'allow'
 
 # %% #38e384dc
 from fastcore.utils import *
-from fastcore.docments import MarkdownRenderer,can_render,docments,docstring,ann_parts,DocmentText,split_first_para,format_params,format_signature
+from fastcore.docments import (MarkdownRenderer, can_render, docments, docstring, ann_parts, DocmentText, split_first_para,
+    format_params, format_signature, property_func, doc_target)
 from fastcore.meta import delegates
-from fastcore.pyparse import parse_py_file, assign_names, str_expr
+from fastcore.pyparse import PyMod, parse_py_file, assign_names, str_expr
 from fastcore.xdg import *
 from importlib.metadata import entry_points, metadata, packages_distributions
 from importlib.machinery import ModuleSpec
 from pkgutil import get_importer, iter_modules
-import builtins, importlib.util, types, inspect, collections, ast, site, shutil, sys, typing, textwrap, functools, dataclasses
+import builtins, itertools, importlib.util, types, inspect, collections, ast, site, shutil, sys, typing, textwrap, functools, dataclasses
 from fastaudit.core import track_call
-
-# %% #3ec024c7
-from fastcore.basics import _clsmethod
 
 # %% #9601d87c
 def _find_child_spec(name, paths):
@@ -319,10 +317,6 @@ def xdir(
     return [n for n in names if re.search(q, n, re.I)] if q else names
 
 # %% #058d53d8
-def _getter(prop):
-    if isinstance(prop, property): return prop.fget or prop.fset
-    if isinstance(prop, functools.cached_property): return prop.func
-
 def _member(sym, name):
     # A materialised cached property would hide its descriptor on the instance.
     raw = inspect.getattr_static(sym if isinstance(sym, type) else type(sym), name, None)
@@ -349,7 +343,7 @@ def _doc1(view, all):
     try:
         if isinstance(sym, types.ModuleType): return _doc_module(view, all)
         if isinstance(sym, type): return _doc_class(view)
-        if getter := _getter(sym): return str(MarkdownRenderer(getter))
+        if getter := property_func(sym): return str(MarkdownRenderer(getter))
         if render := getattr(type(sym), '__pyskill_doc__', None): return render(sym)
         if view.namespace is sym: return _doc_instance(view, all)
         if callable(sym) or inspect.isdatadescriptor(sym): return str(MarkdownRenderer(sym))
@@ -401,12 +395,12 @@ def _fmt_method(name, method, prefix=''):
     return '    ' + prefix + _fmt_callable(name, method, method=True)
 
 def _class_member(cls, name, raw):
-    if getter := _getter(raw): return _fmt_method(name, getter, '@property\n    ')
+    if getter := property_func(raw): return _fmt_method(name, getter, '@property\n    ')
     if inspect.isgetsetdescriptor(raw) or inspect.ismemberdescriptor(raw):
         p1,rest = split_first_para(docstring(raw))
         comment = p1.strip() + ('…' if rest.strip() else '')
         return f'    @property\n    def {name}(self): ...' + (f'  # {comment}' if comment else '')
-    if isinstance(raw, (classmethod, _clsmethod, types.ClassMethodDescriptorType)): return _fmt_method(name, getattr(cls, name), '@classmethod\n    ')
+    if isinstance(raw, (classmethod, types.ClassMethodDescriptorType)): return _fmt_method(name, getattr(cls, name), '@classmethod\n    ')
     if isinstance(raw, staticmethod): return _fmt_method(name, raw.__func__, '@staticmethod\n    ')
     if name=='__init__' and can_render(raw):
         generated = dataclasses.is_dataclass(cls) and getattr(getattr(raw, '__code__', None), 'co_filename', '')=='<string>'
@@ -431,28 +425,25 @@ def _doc_class(view):
     return PrettyString('\n'.join(parts))
 
 # %% #608d7a90
-def _public_source(path):
-    m = parse_py_file(path, safe=True)
-    if m and (any(d.is_public for d in m.defs) or m.literals.get('__all__')): return m
-
 def has_public_api(
-    path:str|Path, # Python source file to inspect via AST
+    path:str|Path|PyMod, # Python file or parsed module
 )->bool:
-    "True when `path` defines public functions or classes, or declares a non-empty literal `__all__`"
-    return _public_source(path) is not None
+    "True when the module defines public functions or classes, or declares a non-empty literal `__all__`"
+    m = path if isinstance(path, PyMod) else parse_py_file(path, safe=True)
+    return bool(m and (any(d.is_public for d in m.defs) or m.literals.get('__all__')))
 
-def pkg_sources(pkg_dir, pkg_name):
-    "Yield (module name, source path, PyMod) for public modules, including the package itself. Extension modules have neither source path nor PyMod."
+def pkg_sources(pkg_dir, pkg_name, *, public_only=True):
+    "Yield (module name, source path, PyMod) for public modules, including the package itself. Extension modules have neither source path nor PyMod. Pass `public_only=False` to include modules without public definitions."
     def walk(d, name):
-        init = d/'__init__.py'
-        if mod := _public_source(init): yield name, init, mod
+        yield name, d/'__init__.py'
         for m in iter_modules([str(d)]):
             if m.name.startswith('_'): continue
             nm = f'{name}.{m.name}'
             if m.ispkg: yield from walk(d/m.name, nm)
-            elif not (py := d/f'{m.name}.py').exists(): yield nm, None, None
-            elif mod := _public_source(py): yield nm, py, mod
-    yield from walk(Path(pkg_dir), pkg_name)
+            else: yield nm, py if (py := d/f'{m.name}.py').exists() else None
+    for name,py in walk(Path(pkg_dir), pkg_name):
+        if py is None: yield name, None, None
+        elif (mod := parse_py_file(py, safe=True)) and (not public_only or has_public_api(mod)): yield name, py, mod
 
 # %% #5c3041b3
 def pkg_mods(
@@ -589,32 +580,28 @@ def _summary(obj):
     text = _first_para(docstring(obj))
     return f': ...  # {text}' if text else ''
 
+def _overview_blocks(rows):
+    "Preserve authored Markdown and symbol order, or group the symbols by kind."
+    if any(kind=='md' for kind,_ in rows):
+        for md,block in itertools.groupby(rows, lambda row: row[0]=='md'):
+            yield ('\n\n' if md else '\n').join(text for _,text in block)
+    else:
+        sections = groupby(rows, 0, 1)
+        for kind in ('types','functions'):
+            if kind in sections: yield '\n'.join([f'## {kind}:', *sections[kind]])
+
 def _fmt_mod_items(items, groups=None, listed=()):
-    "Keep source order under Markdown headings. Otherwise group types and functions."
-    ordered = any(it[0]=='md' for it in items)
-    body,subs,classes,funcs,refs = [],[],[],[],{}
-    gap = True
+    rows,subs,refs = [],[],{}
     for item in items:
         match item:
-            case 'md', text:
-                body.append('\n'+text)
-                gap = not text.splitlines()[-1].lstrip().startswith('#')
-                continue
+            case 'md', text: rows.append(item)
             case 'sym', name, types.ModuleType() as mod:
                 if mod.__name__ not in listed: subs.append(f'  {name}{_summary(mod)}')
-                continue
             case 'sym', name, type() as cls:
-                section,line = classes, _class_header(name, cls, short=True) + _summary(cls)
+                rows.append(('types', '- ' + _class_header(name, cls, short=True) + _summary(cls)))
             case 'sym', name, obj if callable(obj):
-                section,line = funcs, _fmt_callable(name, obj, groups, refs)
-            case _: continue
-        if ordered:
-            section = body
-            if gap: body.append('')
-            gap = False
-        section.append('- ' + line)
-    if classes: body += ['\n## types:', *classes]
-    if funcs: body += ['\n## functions:', *funcs]
+                rows.append(('functions', '- ' + _fmt_callable(name, obj, groups, refs)))
+    body = ['\n'+block for block in _overview_blocks(rows)]
     if refs:
         body.append('\n## shared params:')
         for g,r in refs.items(): body += _fmt_group(g, *r)
@@ -632,7 +619,7 @@ def _doc_module(view, all):
     groups = inspect.getattr_static(mod, '__pyskill_params__', {})
     names,notice = _visible(view, all)
     doc_lines,listed = _fmt_docs(mod)
-    body,subs = _fmt_mod_items(list(view.items(names)) if names else [], groups, () if all else listed)
+    body,subs = _fmt_mod_items(view.items(names) if names else [], groups, () if all else listed)
     parts += body
     if notice: parts.append(notice)
     parts += doc_lines
@@ -698,8 +685,7 @@ def docfind(o:str|object, q:str, n:int=2):
 # %% #f455af35
 def _src_target(obj):
     "Object whose file and source best represent `obj`: wrappers, properties and partials unwrap; instances resolve to their type"
-    if not hasattr(obj, '__signature__'): obj = getattr(obj, '__wrapped__', obj)
-    obj = _getter(obj) or obj
+    obj = doc_target(obj)
     if isinstance(obj, functools.partial): obj = obj.func
     if isinstance(obj, (type, types.ModuleType, types.FunctionType, types.MethodType, types.BuiltinFunctionType)): return obj
     return type(obj)
